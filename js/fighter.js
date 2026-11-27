@@ -538,18 +538,23 @@ window.StickFight = window.StickFight || {};
       // Unified Domain key handling (Section 6):
       // Forward + Domain edge = Expansion (or Counter-Expansion).
       // Holding Domain without Forward on press edge = Simple Domain (walking forward later won't expand!).
-      if (allowControl && this.buffer.domain > 0 && this.canAct()) {
-        if (this.isHoldingForward()) {
+      // Unified Domain key handling:
+      // - If you already have your own uncontested Domain active, pressing Domain (C / Num6) immediately closes it!
+      // - During a Clash, Forward+Domain or Down+Domain closes yours cleanly.
+      // - Otherwise: Forward+Domain = Expand, Hold Domain = Simple Domain.
+      if (allowControl && this.buffer.domain > 0) {
+        if (hasActiveDomain && (!isClashing || this.isHoldingForward() || this.input.down)) {
           this.buffer.domain = 0;
           this.domainConsumedForExpansion = true;
-          // If already maintaining own domain, Forward+Domain closes it voluntarily!
-          if (hasActiveDomain) {
-            domains.deactivate(this, fx);
-          } else {
+          domains.deactivate(this, fx);
+        } else if (this.canAct()) {
+          if (this.isHoldingForward()) {
+            this.buffer.domain = 0;
+            this.domainConsumedForExpansion = true;
             this.tryRequestDomainExpansion(fx);
+          } else {
+            this.buffer.domain = 0;
           }
-        } else {
-          this.buffer.domain = 0;
         }
       }
 

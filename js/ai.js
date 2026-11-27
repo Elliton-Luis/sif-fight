@@ -47,6 +47,13 @@ window.StickFight = window.StickFight || {};
         return out;
       }
 
+      // Smart survival: close own Domain Expansion before energy runs out!
+      if (domains && domains.hasActiveDomain(me) && me.energy <= 18) {
+        out[fwdKey] = true;
+        out.domain = true;
+        return out;
+      }
+
       // Smart survival: pull Reserve Energy if main CE gets dangerously low
       if (me.energy <= 16 && me.reserveEnergy > 0) {
         out.reserve = true;

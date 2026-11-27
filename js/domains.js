@@ -294,9 +294,10 @@ window.StickFight = window.StickFight || {};
       } else {
         const dom = this.entries[0];
         const primary = dom.owner.accent;
-        const kind = dom.isOpen ? 'DOMÍNIO ABERTO — POSSÍVEL FUGIR!' : 'DOMÍNIO FECHADO — BARREIRA ATIVA';
+        const kind = dom.isOpen ? 'ABERTO (FUGÍVEL)' : 'FECHADO';
+        const closeKey = dom.owner.id === 'p1' ? 'C' : 'Num6';
         ctx.fillStyle = primary;
-        ctx.fillText(`${dom.config.name} · ${kind} · DRENA CE ATÉ ACABAR`, midX, baseY + 8);
+        ctx.fillText(`${dom.config.name} · ${kind} · [${closeKey}] ENCERRAR DOMÍNIO`, midX, baseY + 8);
       }
       ctx.restore();
     }
