@@ -40,7 +40,7 @@ window.StickFight = window.StickFight || {};
       this.stageLeft = config.stageLeft;
       this.stageRight = config.stageRight;
 
-      this.maxHp = 100;
+      this.maxHp = 250;
       this.maxStamina = 100;
       this.maxEnergy = 100;
       this.maxReserve = 50;

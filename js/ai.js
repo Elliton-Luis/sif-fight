@@ -54,7 +54,7 @@ window.StickFight = window.StickFight || {};
 
       // Use Reversa (hold 10 frames) to heal burnout or low HP when safe
       if (caps.reversa && me.canAct() && me.healCooldown <= 0 && me.energy >= 38) {
-        if (me.techniqueBurnout || (me.hp < 45 && dist > 150 && Math.random() < 0.03)) {
+        if (me.techniqueBurnout || (me.hp < me.maxHp * 0.45 && dist > 150 && Math.random() < 0.03)) {
           this.healHoldCounter = 11;
           out.reversa = true;
           return out;
@@ -62,7 +62,7 @@ window.StickFight = window.StickFight || {};
       }
 
       // Use 1-shot Ultimate (Down + Technique) when available & energy ready
-      if (caps.ultimate && !me.ultimateUsed && !me.techniqueBurnout && me.canAct() && me.energy >= 65 && foe.hp <= 60 && dist > 140 && Math.random() < 0.02) {
+      if (caps.ultimate && !me.ultimateUsed && !me.techniqueBurnout && me.canAct() && me.energy >= 65 && foe.hp <= foe.maxHp * 0.55 && dist > 140 && Math.random() < 0.02) {
         out.down = true;
         out.technique = true;
         return out;
