@@ -18,7 +18,9 @@ window.StickFight = window.StickFight || {};
   const DOMAIN_SHIELD_DRAIN = 0.26;    // Moderate drain (~15.6/sec) for Simple Domain
   const DOMAIN_SHIELD_HIT_COST = 8;    // Energy consumed when nullifying a sure-hit / ranged spell
   const SIMPLE_DOMAIN_RADIUS = 115;    // Visual & functional radius of Simple Domain
-  const DOMAIN_EXPANSION_COST = 85;    // Massive cost for Domain Expansion (Sure-Hit)
+  const DOMAIN_EXPANSION_REQ = 85;     // Minimum CE required to expand domain
+  const DOMAIN_EXPANSION_COST = 80;    // Leaves 5 CE at minimum (high risk of exhaustion!)
+  const RESERVE_CHUNK = 25;            // Amount pulled per Reserve Energy activation
   const KOKUSEN_BASE_CHANCE = 0.12;    // 12% lucky chance on melee hits
   const KOKUSEN_HEAVY_CHANCE = 0.18;   // 18% on heavy hits or 3+ combo
 
@@ -37,6 +39,7 @@ window.StickFight = window.StickFight || {};
       this.maxHp = 100;
       this.maxStamina = 100;
       this.maxEnergy = 100;
+      this.maxReserve = 50;
       this.roundsWon = 0;
 
       this.ribbon = [];
@@ -53,7 +56,9 @@ window.StickFight = window.StickFight || {};
 
       this.hp = this.maxHp;
       this.stamina = this.maxStamina;
-      this.energy = 30; // Start with enough for 1 basic spell or brief shield
+      this.energy = 35;
+      this.reserveEnergy = this.maxReserve;
+      this.exhausted = false;
       this.magicCooldown = 0;
       this.shieldBreakStun = 0;
 
@@ -96,6 +101,7 @@ window.StickFight = window.StickFight || {};
         magicFire: false,
         domainShield: false,
         domainExpand: false,
+        useReserve: false,
       };
       this.prevInput = Object.assign({}, this.input);
       this.buffer = {
@@ -107,6 +113,7 @@ window.StickFight = window.StickFight || {};
         magicEnergy: 0,
         magicFire: 0,
         domainExpand: 0,
+        useReserve: 0,
       };
 
       this.pose = SF.Poses.clonePose(SF.Poses.LIBRARY.idle);
@@ -131,6 +138,37 @@ window.StickFight = window.StickFight || {};
       if (this.input.magicEnergy && !this.prevInput.magicEnergy) this.buffer.magicEnergy = BUFFER_WINDOW;
       if (this.input.magicFire && !this.prevInput.magicFire) this.buffer.magicFire = BUFFER_WINDOW;
       if (this.input.domainExpand && !this.prevInput.domainExpand) this.buffer.domainExpand = BUFFER_WINDOW;
+      if (this.input.useReserve && !this.prevInput.useReserve) this.buffer.useReserve = BUFFER_WINDOW;
+    }
+
+    triggerReserveEnergy(fx) {
+      if (this.reserveEnergy <= 0 || this.energy >= this.maxEnergy || this.state === 'KO') return false;
+      const needed = this.maxEnergy - this.energy;
+      const transfer = Math.min(RESERVE_CHUNK, this.reserveEnergy, needed);
+      if (transfer <= 0) return false;
+
+      this.reserveEnergy -= transfer;
+      this.energy = Math.min(this.maxEnergy, this.energy + transfer);
+      SF.Sound.castEnergy();
+      fx.spawnMagicExplosion(this.x, this.y - 68, '#eab308', '#fef08a');
+      fx.spawnText(this.x, this.y - 138, `+${Math.round(transfer)} RESERVA!`, '#fde047');
+      return true;
+    }
+
+    triggerExhaustionKO(fx) {
+      if (this.state === 'KO') return;
+      this.energy = 0;
+      this.exhausted = true;
+      this.currentMove = null;
+      this.moveName = null;
+      this.state = 'KO';
+      this.stateFrame = 0;
+      this.vx = -this.facing * 4.5;
+      this.vy = -6.0;
+      this.grounded = false;
+      SF.Sound.ko();
+      fx.spawnMagicExplosion(this.x, this.y - 64, '#a855f7', '#09090b');
+      fx.spawnText(this.x, this.y - 140, 'SEM ENERGIA!', '#f43f5e');
     }
 
     getComboMultiplier() {
@@ -197,8 +235,12 @@ window.StickFight = window.StickFight || {};
         if (this.magicCooldown > 0 || this.energy < move.energyCost) {
           return false;
         }
-        this.energy -= move.energyCost;
+        this.energy = Math.max(0, this.energy - move.energyCost);
         this.magicCooldown = move.cooldown;
+        if (this.energy <= 0) {
+          this.triggerExhaustionKO(fx);
+          return true;
+        }
       }
 
       this.state = 'ATTACK';
@@ -279,6 +321,12 @@ window.StickFight = window.StickFight || {};
         this.energy = Math.min(this.maxEnergy, this.energy + ENERGY_SURVIVAL_REGEN);
       }
 
+      // Allow pulling from Reserve Energy at any alive moment (even inside Simple Domain!)
+      if (allowControl && this.state !== 'KO' && this.buffer.useReserve > 0) {
+        this.buffer.useReserve = 0;
+        this.triggerReserveEnergy(fx);
+      }
+
       this.stateFrame++;
       this.idleTime++;
 
@@ -327,12 +375,7 @@ window.StickFight = window.StickFight || {};
           this.vx *= 0.72;
           this.energy = Math.max(0, this.energy - DOMAIN_SHIELD_DRAIN);
           if (this.energy <= 0) {
-            // Shield Shatter!
-            SF.Sound.shieldBreak();
-            fx.spawnText(this.x, this.y - 138, 'DOMÍNIO QUEBRADO!', '#f43f5e');
-            this.state = 'HITSTUN';
-            this.stateFrame = 0;
-            this.hitstunFrames = 24;
+            this.triggerExhaustionKO(fx);
           } else if (!allowControl || !this.input.domainShield) {
             this.state = 'IDLE';
             this.stateFrame = 0;
@@ -419,12 +462,12 @@ window.StickFight = window.StickFight || {};
       // Domain Expansion check (highest priority when ready)
       if (this.grounded && this.buffer.domainExpand > 0) {
         this.buffer.domainExpand = 0;
-        if (this.energy >= DOMAIN_EXPANSION_COST) {
-          this.energy -= DOMAIN_EXPANSION_COST;
+        if (this.energy >= DOMAIN_EXPANSION_REQ) {
+          this.energy = Math.max(0, this.energy - DOMAIN_EXPANSION_COST);
           this.wantsDomainExpansion = true;
           return;
         } else {
-          fx.spawnText(this.x, this.y - 134, 'SEM ENERGIA (85)', '#a855f7');
+          fx.spawnText(this.x, this.y - 134, `SEM ENERGIA (${DOMAIN_EXPANSION_REQ})`, '#a855f7');
         }
       }
 
@@ -672,11 +715,7 @@ window.StickFight = window.StickFight || {};
           fx.spawnBlockSpark(hitX, hitY, attacker.facing);
 
           if (this.energy <= 0) {
-            SF.Sound.shieldBreak();
-            fx.spawnText(this.x, this.y - 138, 'DOMÍNIO QUEBRADO!', '#f43f5e');
-            this.state = 'HITSTUN';
-            this.stateFrame = 0;
-            this.hitstunFrames = 22;
+            this.triggerExhaustionKO(fx);
           } else {
             fx.spawnText(this.x, this.y - 134, 'DOMÍNIO SIMPLES!', '#c084fc');
           }

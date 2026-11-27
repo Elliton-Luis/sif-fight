@@ -28,10 +28,16 @@ window.StickFight = window.StickFight || {};
         magicFire: false,
         domainShield: false,
         domainExpand: false,
+        useReserve: false,
       };
 
       if (mode === 'training') {
         return out;
+      }
+
+      // Smart survival: pull Reserve Energy if main energy gets dangerously low!
+      if (me.energy <= 16 && me.reserveEnergy > 0) {
+        out.useReserve = true;
       }
 
       const dx = foe.x - me.x;
