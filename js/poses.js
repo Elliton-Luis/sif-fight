@@ -146,7 +146,7 @@ window.StickFight = window.StickFight || {};
       bUpper: -22, bFore: 118,
     },
 
-    // Light 2: Cross Punch
+    // Light 2: Straight Punch (Soco Reto)
     crossWindup: {
       hipX: 2, hipY: -52, torso: 14,
       fThigh: 32, fShin: 8,
@@ -162,7 +162,71 @@ window.StickFight = window.StickFight || {};
       bUpper: 96, bFore: 94,
     },
 
-    // Light 3: High Snap Kick finisher
+    // Heavy Straight Punch (Soco Reto Pesado / Explosivo)
+    heavyStraightWindup: {
+      hipX: -6, hipY: -49, torso: 6,
+      fThigh: 34, fShin: 6,
+      bThigh: -42, bShin: -32,
+      fUpper: 58, fFore: 138,
+      bUpper: -68, bFore: 68,
+    },
+    heavyStraightActive: {
+      hipX: 20, hipY: -49, torso: 36,
+      fThigh: 52, fShin: 10,
+      bThigh: -54, bShin: -46,
+      fUpper: -38, fFore: 78,
+      bUpper: 92, bFore: 92,
+    },
+
+    // Hook Punch (Cruzado)
+    hookWindup: {
+      hipX: -2, hipY: -52, torso: 4,
+      fThigh: 30, fShin: 8,
+      bThigh: -32, bShin: -24,
+      fUpper: -42, fFore: 64,
+      bUpper: 28, bFore: 128,
+    },
+    hookActive: {
+      hipX: 12, hipY: -51, torso: 24,
+      fThigh: 40, fShin: 12,
+      bThigh: -42, bShin: -30,
+      fUpper: 106, fFore: 58,
+      bUpper: -22, bFore: 108,
+    },
+
+    // Front Kick (Chute Frontal)
+    frontKickWindup: {
+      hipX: -2, hipY: -55, torso: -4,
+      fThigh: 84, fShin: -22,
+      bThigh: -12, bShin: -8,
+      fUpper: 32, fFore: 130,
+      bUpper: -15, bFore: 112,
+    },
+    frontKickActive: {
+      hipX: 8, hipY: -55, torso: -16,
+      fThigh: 96, fShin: 94,
+      bThigh: -16, bShin: -12,
+      fUpper: -20, fFore: 100,
+      bUpper: 42, bFore: 130,
+    },
+
+    // Double Kick (Chute Duplo: chute médio + chute alto)
+    doubleKickMid: {
+      hipX: 8, hipY: -55, torso: -14,
+      fThigh: 92, fShin: 90,
+      bThigh: -14, bShin: -10,
+      fUpper: -18, fFore: 100,
+      bUpper: 40, bFore: 132,
+    },
+    doubleKickHigh: {
+      hipX: 13, hipY: -56, torso: -28,
+      fThigh: 128, fShin: 126,
+      bThigh: -12, bShin: -8,
+      fUpper: -34, fFore: 82,
+      bUpper: 54, bFore: 140,
+    },
+
+    // Light 3 / Kick Finisher: High Snap Kick
     snapKickWindup: {
       hipX: 0, hipY: -55, torso: -6,
       fThigh: 88, fShin: -18,
@@ -203,7 +267,7 @@ window.StickFight = window.StickFight || {};
       bUpper: -16, bFore: 108,
     },
 
-    // Crouch Heavy: Low Sweep Kick
+    // Crouch Heavy: Low Sweep Kick (Rasteira)
     sweepWindup: {
       hipX: -2, hipY: -28, torso: 32,
       fThigh: 68, fShin: -28,
@@ -218,8 +282,16 @@ window.StickFight = window.StickFight || {};
       fUpper: -32, fFore: 20,
       bUpper: -50, bFore: -15,
     },
+    // Double Sweep 2nd hit (perna de trás varrendo girando)
+    sweepSecondActive: {
+      hipX: 16, hipY: -20, torso: -32,
+      fThigh: -48, fShin: -78,
+      bThigh: 86, bShin: 84,
+      fUpper: -48, fFore: 8,
+      bUpper: 26, bFore: 88,
+    },
 
-    // Uppercut (W + Heavy)
+    // Uppercut (Gancho)
     uppercutWindup: {
       hipX: 2, hipY: -39, torso: 34,
       fThigh: 56, fShin: -4,
@@ -235,22 +307,58 @@ window.StickFight = window.StickFight || {};
       bUpper: -30, bFore: 88,
     },
 
-    // Air Light: Jumping Knee / Punch
+    // Air Light: Jumping Knee (Joelhada Aérea)
     airLightActive: {
       hipX: 6, hipY: -56, torso: 24,
-      fThigh: 76, fShin: -18,
+      fThigh: 88, fShin: -22,
       bThigh: -22, bShin: -64,
-      fUpper: 76, fFore: 74,
+      fUpper: 52, fFore: 128,
       bUpper: -28, bFore: 104,
     },
 
-    // Air Heavy: Flying Drop Kick
+    // Air Kick: Voadora na Cara (Face-level Flying Kick)
+    faceFlyingKickActive: {
+      hipX: 16, hipY: -62, torso: -30,
+      fThigh: 108, fShin: 106,
+      bThigh: -24, bShin: -78,
+      fUpper: -48, fFore: 82,
+      bUpper: 48, bFore: 138,
+    },
+
+    // Air Low Kick: Voadora Baixa (Drop Kick)
     airHeavyActive: {
-      hipX: 10, hipY: -54, torso: -16,
-      fThigh: 72, fShin: 70,
+      hipX: 12, hipY: -54, torso: -22,
+      fThigh: 84, fShin: 82,
       bThigh: -18, bShin: -68,
-      fUpper: -36, fFore: 96,
+      fUpper: -40, fFore: 92,
       bUpper: 38, bFore: 132,
+    },
+
+    // Air Special: Voadora em Mergulho (Dive Kick)
+    diveKickActive: {
+      hipX: 14, hipY: -52, torso: -34,
+      fThigh: 56, fShin: 54,
+      bThigh: -10, bShin: -66,
+      fUpper: -54, fFore: 70,
+      bUpper: 24, bFore: 120,
+    },
+
+    // Magic Cast pose (Energia / Fogo)
+    castPose: {
+      hipX: 6, hipY: -53, torso: 18,
+      fThigh: 32, fShin: 8,
+      bThigh: -36, bShin: -26,
+      fUpper: 92, fFore: 92,
+      bUpper: 84, bFore: 90,
+    },
+
+    // Domain Shield / Expansion hand sign pose
+    domainSign: {
+      hipX: 0, hipY: -54, torso: 2,
+      fThigh: 20, fShin: 4,
+      bThigh: -20, bShin: -10,
+      fUpper: 48, fFore: 156,
+      bUpper: 38, bFore: 150,
     },
   };
 

@@ -8,6 +8,8 @@ window.StickFight = window.StickFight || {};
       this.afterimages = [];
       this.texts = [];
       this.trails = [];
+      this.bolts = [];
+      this.screenFlash = null;
     }
 
     clear() {
@@ -16,6 +18,107 @@ window.StickFight = window.StickFight || {};
       this.afterimages.length = 0;
       this.texts.length = 0;
       this.trails.length = 0;
+      this.bolts.length = 0;
+      this.screenFlash = null;
+    }
+
+    spawnKokusen(x, y) {
+      // Iconic Jujutsu Kaisen Black Flash: black core + crimson jagged lightning + screen flash
+      this.screenFlash = { color: 'rgba(220, 38, 38, 0.34)', life: 0, maxLife: 10 };
+
+      this.rings.push({
+        x,
+        y,
+        r: 10,
+        maxR: 135,
+        alpha: 1,
+        color: '#ef4444',
+        lineWidth: 10,
+        life: 0,
+        maxLife: 18,
+      });
+      this.rings.push({
+        x,
+        y,
+        r: 6,
+        maxR: 95,
+        alpha: 1,
+        color: '#09090b',
+        lineWidth: 12,
+        life: 0,
+        maxLife: 14,
+      });
+
+      // Jagged black-and-red lightning bolts radiating outward
+      for (let i = 0; i < 10; i++) {
+        const angle = (Math.PI * 2 * i) / 10 + (Math.random() - 0.5) * 0.4;
+        const pts = [{ x, y }];
+        let cx = x;
+        let cy = y;
+        const segs = 5;
+        for (let s = 1; s <= segs; s++) {
+          const step = 18 + Math.random() * 18;
+          const jitter = (Math.random() - 0.5) * 0.85;
+          cx += Math.cos(angle + jitter) * step;
+          cy += Math.sin(angle + jitter) * step;
+          pts.push({ x: cx, y: cy });
+        }
+        this.bolts.push({
+          points: pts,
+          life: 0,
+          maxLife: 14 + Math.floor(Math.random() * 6),
+        });
+      }
+
+      // Dark & crimson sparks
+      for (let i = 0; i < 24; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = 6 + Math.random() * 14;
+        this.particles.push({
+          x,
+          y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          size: 4 + Math.random() * 4,
+          color: i % 2 === 0 ? '#dc2626' : '#09090b',
+          life: 0,
+          maxLife: 14 + Math.floor(Math.random() * 10),
+          gravity: 0.14,
+          type: 'spark',
+        });
+      }
+
+      this.spawnText(x, y - 56, '⚡ KOKUSEN! 2.5x', '#ef4444');
+    }
+
+    spawnMagicExplosion(x, y, colorMain, colorCore) {
+      this.rings.push({
+        x,
+        y,
+        r: 8,
+        maxR: 68,
+        alpha: 1,
+        color: colorMain,
+        lineWidth: 6,
+        life: 0,
+        maxLife: 14,
+      });
+      for (let i = 0; i < 18; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = 3 + Math.random() * 9;
+        this.particles.push({
+          x,
+          y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          size: 4 + Math.random() * 4,
+          color: i % 3 === 0 ? colorCore : colorMain,
+          life: 0,
+          maxLife: 12 + Math.floor(Math.random() * 10),
+          gravity: 0.08,
+          type: 'spark',
+        });
+      }
     }
 
     spawnHitSpark(x, y, dir, heavy = false) {
@@ -182,9 +285,49 @@ window.StickFight = window.StickFight || {};
         tx.vy *= 0.92;
         if (tx.life >= tx.maxLife) this.texts.splice(i, 1);
       }
+
+      for (let i = this.bolts.length - 1; i >= 0; i--) {
+        this.bolts[i].life++;
+        if (this.bolts[i].life >= this.bolts[i].maxLife) this.bolts.splice(i, 1);
+      }
+
+      if (this.screenFlash) {
+        this.screenFlash.life++;
+        if (this.screenFlash.life >= this.screenFlash.maxLife) this.screenFlash = null;
+      }
     }
 
     draw(ctx) {
+      // Kokusen / Domain screen flash
+      if (this.screenFlash) {
+        const t = 1 - this.screenFlash.life / this.screenFlash.maxLife;
+        ctx.save();
+        ctx.globalAlpha = t;
+        ctx.fillStyle = this.screenFlash.color;
+        ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+        ctx.restore();
+      }
+
+      // Black Flash jagged lightning bolts
+      for (const b of this.bolts) {
+        const t = 1 - b.life / b.maxLife;
+        ctx.save();
+        ctx.globalAlpha = t;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        // Outer crimson glow
+        ctx.strokeStyle = '#ef4444';
+        ctx.lineWidth = 8 * t;
+        ctx.beginPath();
+        ctx.moveTo(b.points[0].x, b.points[0].y);
+        for (let i = 1; i < b.points.length; i++) ctx.lineTo(b.points[i].x, b.points[i].y);
+        ctx.stroke();
+        // Inner pitch-black core
+        ctx.strokeStyle = '#09090b';
+        ctx.lineWidth = 3.5 * t;
+        ctx.stroke();
+        ctx.restore();
+      }
       // Dash afterimages
       for (const a of this.afterimages) {
         const alpha = (1 - a.life / a.maxLife) * 0.34;

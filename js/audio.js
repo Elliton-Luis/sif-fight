@@ -199,6 +199,136 @@ window.StickFight = window.StickFight || {};
       osc.start(now);
       osc.stop(now + 0.6);
     },
+
+    kokusen() {
+      const c = ensureContext();
+      if (!c) return;
+      const now = c.currentTime;
+
+      // Deep bass drop
+      const sub = c.createOscillator();
+      sub.type = 'sawtooth';
+      sub.frequency.setValueAtTime(190, now);
+      sub.frequency.exponentialRampToValueAtTime(24, now + 0.38);
+
+      const subGain = c.createGain();
+      subGain.gain.setValueAtTime(0.45, now);
+      subGain.gain.exponentialRampToValueAtTime(0.001, now + 0.42);
+      sub.connect(subGain);
+      subGain.connect(c.destination);
+      sub.start(now);
+      sub.stop(now + 0.44);
+
+      // Electric crackle burst
+      const noise = c.createBufferSource();
+      noise.buffer = makeNoiseBuffer(c, 0.28);
+      const filter = c.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.setValueAtTime(2600, now);
+      filter.frequency.exponentialRampToValueAtTime(420, now + 0.28);
+      filter.Q.value = 2.0;
+
+      const nGain = c.createGain();
+      nGain.gain.setValueAtTime(0.36, now);
+      nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+      noise.connect(filter);
+      filter.connect(nGain);
+      nGain.connect(c.destination);
+      noise.start(now);
+      noise.stop(now + 0.29);
+    },
+
+    castEnergy() {
+      const c = ensureContext();
+      if (!c) return;
+      const now = c.currentTime;
+
+      const osc = c.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(320, now);
+      osc.frequency.exponentialRampToValueAtTime(880, now + 0.14);
+
+      const gain = c.createGain();
+      gain.gain.setValueAtTime(0.2, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+      osc.connect(gain);
+      gain.connect(c.destination);
+      osc.start(now);
+      osc.stop(now + 0.17);
+    },
+
+    castFire() {
+      const c = ensureContext();
+      if (!c) return;
+      const now = c.currentTime;
+      const dur = 0.22;
+
+      const src = c.createBufferSource();
+      src.buffer = makeNoiseBuffer(c, dur);
+      const filter = c.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(1400, now);
+      filter.frequency.exponentialRampToValueAtTime(260, now + dur);
+
+      const gain = c.createGain();
+      gain.gain.setValueAtTime(0.28, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      src.connect(filter);
+      filter.connect(gain);
+      gain.connect(c.destination);
+      src.start(now);
+      src.stop(now + dur);
+    },
+
+    domainExpand() {
+      const c = ensureContext();
+      if (!c) return;
+      const now = c.currentTime;
+
+      const osc1 = c.createOscillator();
+      osc1.type = 'triangle';
+      osc1.frequency.setValueAtTime(95, now);
+      osc1.frequency.exponentialRampToValueAtTime(42, now + 0.75);
+
+      const osc2 = c.createOscillator();
+      osc2.type = 'sine';
+      osc2.frequency.setValueAtTime(440, now);
+      osc2.frequency.exponentialRampToValueAtTime(220, now + 0.75);
+
+      const gain = c.createGain();
+      gain.gain.setValueAtTime(0.32, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.8);
+
+      osc1.connect(gain);
+      osc2.connect(gain);
+      gain.connect(c.destination);
+      osc1.start(now);
+      osc2.start(now);
+      osc1.stop(now + 0.82);
+      osc2.stop(now + 0.82);
+    },
+
+    shieldBreak() {
+      const c = ensureContext();
+      if (!c) return;
+      const now = c.currentTime;
+      const dur = 0.24;
+
+      const src = c.createBufferSource();
+      src.buffer = makeNoiseBuffer(c, dur);
+      const filter = c.createBiquadFilter();
+      filter.type = 'highpass';
+      filter.frequency.value = 1800;
+
+      const gain = c.createGain();
+      gain.gain.setValueAtTime(0.3, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      src.connect(filter);
+      filter.connect(gain);
+      gain.connect(c.destination);
+      src.start(now);
+      src.stop(now + dur);
+    },
   };
 
   SF.Sound = Sound;

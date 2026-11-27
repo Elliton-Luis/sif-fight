@@ -7,14 +7,16 @@ window.StickFight = window.StickFight || {};
   const STAGE_LEFT = 72;
   const STAGE_RIGHT = CANVAS_W - 72;
   const FIXED_DT = 1000 / 60;
+  const DOMAIN_DURATION = 300; // 5 seconds at 60 FPS
 
   const canvas = document.getElementById('game-canvas');
   const ctx = canvas.getContext('2d');
 
-  // HUD elements
   const ui = {
     p1Hp: document.getElementById('p1-hp'),
     p1HpDrain: document.getElementById('p1-hp-drain'),
+    p1Energy: document.getElementById('p1-energy'),
+    p1EnergyText: document.getElementById('p1-energy-text'),
     p1Stamina: document.getElementById('p1-stamina'),
     p1State: document.getElementById('p1-state'),
     p1Combo: document.getElementById('p1-combo'),
@@ -23,6 +25,8 @@ window.StickFight = window.StickFight || {};
     p2Name: document.getElementById('p2-name'),
     p2Hp: document.getElementById('p2-hp'),
     p2HpDrain: document.getElementById('p2-hp-drain'),
+    p2Energy: document.getElementById('p2-energy'),
+    p2EnergyText: document.getElementById('p2-energy-text'),
     p2Stamina: document.getElementById('p2-stamina'),
     p2State: document.getElementById('p2-state'),
     p2Combo: document.getElementById('p2-combo'),
@@ -38,24 +42,29 @@ window.StickFight = window.StickFight || {};
     modeButtons: document.querySelectorAll('.mode-btn'),
   };
 
-  // Game state
   let mode = 'cpu'; // 'cpu' | 'training' | 'pvp'
   let showHitboxes = false;
   let roundNumber = 1;
   let roundTimer = 99;
   let timerFrames = 0;
-  let roundPhase = 'INTRO'; // INTRO | FIGHT | KO | MATCH_END
+  let roundPhase = 'INTRO'; // INTRO | FIGHT | KO
   let phaseTimer = 0;
   let hitstopFrames = 0;
   let shakeMag = 0;
   let trainingRegenDelay = 0;
+  let bannerTimer = 0;
+
+  // Active Domain Expansion state
+  let activeDomain = null; // { owner, framesLeft, maxFrames, strikeTimer }
 
   const fx = new SF.EffectsManager();
+  const projectiles = new SF.ProjectileManager();
   const ai = new SF.AIController();
 
   const p1 = new SF.Fighter({
     id: 'p1',
     name: 'KENJI',
+    domainName: 'SANTUÁRIO DO VAZIO AZUL',
     color: '#e2f1ff',
     accent: '#38bdf8',
     x: 340,
@@ -68,6 +77,7 @@ window.StickFight = window.StickFight || {};
   const p2 = new SF.Fighter({
     id: 'p2',
     name: 'RYUJI',
+    domainName: 'FORNALHA CARMESIM',
     color: '#ffe4e8',
     accent: '#fb7185',
     x: CANVAS_W - 340,
@@ -77,7 +87,6 @@ window.StickFight = window.StickFight || {};
     facing: -1,
   });
 
-  // Keyboard tracking
   const keys = Object.create(null);
 
   window.addEventListener('keydown', (e) => {
@@ -92,12 +101,12 @@ window.StickFight = window.StickFight || {};
       toggleSound();
       return;
     }
-    if (e.code === 'KeyR') {
+    if (e.code === 'Backspace') {
+      e.preventDefault();
       startMatch();
       return;
     }
 
-    // Prevent arrow keys & space from scrolling the page
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
       e.preventDefault();
     }
@@ -113,7 +122,6 @@ window.StickFight = window.StickFight || {};
     for (const k in keys) keys[k] = false;
   });
 
-  // Toolbar controls
   function toggleHitboxes() {
     showHitboxes = !showHitboxes;
     ui.btnHitboxes.classList.toggle('is-on', showHitboxes);
@@ -139,9 +147,10 @@ window.StickFight = window.StickFight || {};
     });
   });
 
-  function showBanner(text) {
+  function showBanner(text, autoHideFrames = 0) {
     ui.banner.textContent = text;
     ui.banner.classList.toggle('show', Boolean(text));
+    bannerTimer = autoHideFrames;
   }
 
   function startMatch() {
@@ -156,7 +165,9 @@ window.StickFight = window.StickFight || {};
     p1.reset(1);
     p2.reset(-1);
     fx.clear();
+    projectiles.clear();
     ai.reset();
+    activeDomain = null;
     hitstopFrames = 0;
     shakeMag = 0;
     roundTimer = 99;
@@ -166,6 +177,7 @@ window.StickFight = window.StickFight || {};
     if (mode === 'training') {
       roundPhase = 'FIGHT';
       phaseTimer = 0;
+      p1.energy = 100; // Full energy in training so you can test magic & domain right away!
       ui.roundLabel.textContent = 'TREINO';
       ui.timer.textContent = '∞';
       showBanner('');
@@ -186,27 +198,39 @@ window.StickFight = window.StickFight || {};
     p2Dots.forEach((d, i) => d.classList.toggle('won', i < p2.roundsWon));
   }
 
+  // P1: Left side of keyboard (WASD + F/G/H + R/T/C/V + Left Shift)
   function readP1Input() {
     return {
       left: Boolean(keys.KeyA),
       right: Boolean(keys.KeyD),
       up: Boolean(keys.KeyW),
       down: Boolean(keys.KeyS),
-      light: Boolean(keys.KeyF),
-      heavy: Boolean(keys.KeyG),
-      dash: Boolean(keys.KeyH || keys.ShiftLeft),
+      punch: Boolean(keys.KeyF),
+      kick: Boolean(keys.KeyG),
+      special: Boolean(keys.KeyH),
+      dash: Boolean(keys.ShiftLeft),
+      magicEnergy: Boolean(keys.KeyR),
+      magicFire: Boolean(keys.KeyT),
+      domainShield: Boolean(keys.KeyC),
+      domainExpand: Boolean(keys.KeyV),
     };
   }
 
+  // P2: Right side of keyboard (Arrow keys + Numpad ONLY — super comfortable for 2P!)
   function readP2Input() {
     return {
       left: Boolean(keys.ArrowLeft),
       right: Boolean(keys.ArrowRight),
       up: Boolean(keys.ArrowUp),
       down: Boolean(keys.ArrowDown),
-      light: Boolean(keys.KeyJ || keys.Numpad1),
-      heavy: Boolean(keys.KeyK || keys.Numpad2),
-      dash: Boolean(keys.KeyL || keys.Numpad3 || keys.ShiftRight),
+      punch: Boolean(keys.Numpad1),
+      kick: Boolean(keys.Numpad2),
+      special: Boolean(keys.Numpad3),
+      dash: Boolean(keys.Numpad0),
+      magicEnergy: Boolean(keys.Numpad4),
+      magicFire: Boolean(keys.Numpad5),
+      domainShield: Boolean(keys.Numpad6),
+      domainExpand: Boolean(keys.NumpadAdd || keys.Numpad9 || keys.NumpadEnter),
     };
   }
 
@@ -240,31 +264,92 @@ window.StickFight = window.StickFight || {};
     }
   }
 
+  function activateDomain(owner) {
+    owner.wantsDomainExpansion = false;
+    activeDomain = {
+      owner,
+      framesLeft: DOMAIN_DURATION,
+      maxFrames: DOMAIN_DURATION,
+      strikeTimer: 55,
+    };
+    hitstopFrames = 22;
+    shakeMag = 14;
+    SF.Sound.domainExpand();
+    fx.screenFlash = {
+      color: owner.id === 'p1' ? 'rgba(56, 189, 248, 0.35)' : 'rgba(244, 63, 94, 0.35)',
+      life: 0,
+      maxLife: 18,
+    };
+    showBanner(`EXPANSÃO DE DOMÍNIO!`, 70);
+  }
+
+  function updateActiveDomain() {
+    if (!activeDomain) return;
+    activeDomain.framesLeft--;
+    activeDomain.strikeTimer--;
+
+    const owner = activeDomain.owner;
+    const victim = owner === p1 ? p2 : p1;
+
+    // Periodic Sure-Hit Domain Strike (guaranteed hit unless victim holds Simple Domain Shield!)
+    if (activeDomain.strikeTimer <= 0 && roundPhase === 'FIGHT' && victim.state !== 'KO') {
+      activeDomain.strikeTimer = 72;
+      const strikeData = {
+        damage: 8,
+        hitstun: 14,
+        blockstun: 10,
+        hitstop: 5,
+        knockbackX: 4.0,
+        knockbackY: -2.0,
+        heavy: false,
+        hitLevel: 'mid',
+        isDomainStrike: true,
+      };
+      const res = victim.receiveHit(strikeData, owner, fx, true);
+      fx.spawnMagicExplosion(
+        victim.x,
+        victim.y - 68,
+        owner.id === 'p1' ? '#38bdf8' : '#f43f5e',
+        '#ffffff'
+      );
+      if (res) {
+        hitstopFrames = Math.max(hitstopFrames, res.hitstop);
+        shakeMag = Math.max(shakeMag, res.shake);
+        if (victim === p2) trainingRegenDelay = 90;
+      }
+    }
+
+    if (activeDomain.framesLeft <= 0) {
+      activeDomain = null;
+    }
+  }
+
   function resolveCombat() {
-    const p1Hit = p1.getActiveHitbox();
-    const p2Hit = p2.getActiveHitbox();
+    const p1Hit = p1.getActiveHit();
+    const p2Hit = p2.getActiveHit();
     const p1Hurt = p1.getHurtbox();
     const p2Hurt = p2.getHurtbox();
+
+    const p1SureHit = Boolean(activeDomain && activeDomain.owner === p1);
+    const p2SureHit = Boolean(activeDomain && activeDomain.owner === p2);
 
     let maxHitstop = 0;
     let maxShake = 0;
 
-    if (p1Hit && boxesOverlap(p1Hit, p2Hurt)) {
-      const res = p2.receiveHit(p1.currentMove, p1, fx);
+    if (p1Hit && boxesOverlap(p1Hit.box, p2Hurt)) {
+      const res = p2.receiveHit(p1Hit.hitData, p1, fx, p1SureHit);
       if (res) {
-        if (res.blocked) p1.moveWasBlocked = true;
-        else p1.moveHasHit = true;
+        p1.markHitResolved(p1Hit.hitIndex, res.blocked);
         maxHitstop = Math.max(maxHitstop, res.hitstop);
         maxShake = Math.max(maxShake, res.shake);
         trainingRegenDelay = 90;
       }
     }
 
-    if (p2Hit && boxesOverlap(p2Hit, p1Hurt)) {
-      const res = p1.receiveHit(p2.currentMove, p2, fx);
+    if (p2Hit && boxesOverlap(p2Hit.box, p1Hurt)) {
+      const res = p1.receiveHit(p2Hit.hitData, p2, fx, p2SureHit);
       if (res) {
-        if (res.blocked) p2.moveWasBlocked = true;
-        else p2.moveHasHit = true;
+        p2.markHitResolved(p2Hit.hitIndex, res.blocked);
         maxHitstop = Math.max(maxHitstop, res.hitstop);
         maxShake = Math.max(maxShake, res.shake);
       }
@@ -277,6 +362,7 @@ window.StickFight = window.StickFight || {};
   function finishRound(winner) {
     roundPhase = 'KO';
     phaseTimer = 110;
+    activeDomain = null;
 
     if (winner === p1) {
       p1.roundsWon++;
@@ -296,14 +382,19 @@ window.StickFight = window.StickFight || {};
       if (shakeMag < 0.4) shakeMag = 0;
     }
 
-    // Hitstop freezes fighter physics while particles & shake remain crisp
+    if (bannerTimer > 0) {
+      bannerTimer--;
+      if (bannerTimer === 0 && roundPhase === 'FIGHT') {
+        showBanner('');
+      }
+    }
+
     if (hitstopFrames > 0) {
       hitstopFrames--;
       fx.update();
       return;
     }
 
-    // Round phase logic
     const allowControl = roundPhase === 'FIGHT';
 
     if (roundPhase === 'INTRO') {
@@ -338,7 +429,6 @@ window.StickFight = window.StickFight || {};
       }
     }
 
-    // Read inputs
     p1.setInput(readP1Input());
     if (mode === 'pvp') {
       p2.setInput(readP2Input());
@@ -346,17 +436,26 @@ window.StickFight = window.StickFight || {};
       p2.setInput(ai.getInput(p2, p1, mode));
     }
 
-    // Update fighters
-    p1.update(p2, fx, allowControl);
-    p2.update(p1, fx, allowControl);
+    const p1HasDomain = Boolean(activeDomain && activeDomain.owner === p1);
+    const p2HasDomain = Boolean(activeDomain && activeDomain.owner === p2);
 
-    // Pushbox & Hitbox resolution
+    p1.update(p2, fx, projectiles, allowControl, p1HasDomain);
+    p2.update(p1, fx, projectiles, allowControl, p2HasDomain);
+
+    // Check Domain Expansion activation
+    if (p1.wantsDomainExpansion) activateDomain(p1);
+    if (p2.wantsDomainExpansion) activateDomain(p2);
+
     resolvePushboxes();
     if (roundPhase === 'FIGHT') {
       resolveCombat();
+      const projRes = projectiles.update(p1, p2, fx, CANVAS_W);
+      if (projRes.hitstop > 0) hitstopFrames = Math.max(hitstopFrames, projRes.hitstop);
+      if (projRes.shake > 0) shakeMag = Math.max(shakeMag, projRes.shake);
+      updateActiveDomain();
     }
 
-    // Training mode HP auto-regen
+    // Training mode auto-regen HP & Energy
     if (mode === 'training') {
       if (trainingRegenDelay > 0) {
         trainingRegenDelay--;
@@ -366,6 +465,10 @@ window.StickFight = window.StickFight || {};
       if (p2.state === 'KO' && p2.grounded) {
         p2.hp = p2.maxHp;
         p2.state = 'IDLE';
+      }
+      // Faster energy regen in training for testing spells & Domain Expansion
+      if (p1.state !== 'DOMAIN_SHIELD' && !p1HasDomain) {
+        p1.energy = Math.min(p1.maxEnergy, p1.energy + 0.18);
       }
     } else if (roundPhase === 'FIGHT') {
       if (p1.hp <= 0 && p2.hp <= 0) finishRound(null);
@@ -383,26 +486,41 @@ window.StickFight = window.StickFight || {};
 
     ui.p1Hp.style.width = `${p1Pct}%`;
     ui.p1HpDrain.style.width = `${p1Pct}%`;
+    ui.p1Energy.style.width = `${(p1.energy / p1.maxEnergy) * 100}%`;
+    ui.p1Energy.classList.toggle('ready', p1.energy >= 85);
+    ui.p1EnergyText.textContent = p1.energy >= 85 ? 'EXPANSÃO!' : `CE ${Math.floor(p1.energy)}`;
     ui.p1Stamina.style.width = `${(p1.stamina / p1.maxStamina) * 100}%`;
     ui.p1State.textContent = p1.currentMove ? p1.currentMove.name : p1.state;
 
     ui.p2Hp.style.width = `${p2Pct}%`;
     ui.p2HpDrain.style.width = `${p2Pct}%`;
+    ui.p2Energy.style.width = `${(p2.energy / p2.maxEnergy) * 100}%`;
+    ui.p2Energy.classList.toggle('ready', p2.energy >= 85);
+    ui.p2EnergyText.textContent = p2.energy >= 85 ? 'EXPANSÃO!' : `CE ${Math.floor(p2.energy)}`;
     ui.p2Stamina.style.width = `${(p2.stamina / p2.maxStamina) * 100}%`;
     ui.p2State.textContent = p2.currentMove ? p2.currentMove.name : p2.state;
 
-    // Combo counters (show when >= 2 hits)
     const p1ShowCombo = p1.comboDone >= 2 && p1.comboTimer > 0;
     ui.p1Combo.classList.toggle('visible', p1ShowCombo);
-    if (p1ShowCombo) ui.p1Combo.querySelector('.combo-num').textContent = p1.comboDone;
+    if (p1ShowCombo) {
+      ui.p1Combo.querySelector('.combo-num').textContent = p1.comboDone;
+      ui.p1Combo.querySelector('.combo-mult').textContent = `x${p1.getComboMultiplier().toFixed(2)}`;
+    }
 
     const p2ShowCombo = p2.comboDone >= 2 && p2.comboTimer > 0;
     ui.p2Combo.classList.toggle('visible', p2ShowCombo);
-    if (p2ShowCombo) ui.p2Combo.querySelector('.combo-num').textContent = p2.comboDone;
+    if (p2ShowCombo) {
+      ui.p2Combo.querySelector('.combo-num').textContent = p2.comboDone;
+      ui.p2Combo.querySelector('.combo-mult').textContent = `x${p2.getComboMultiplier().toFixed(2)}`;
+    }
   }
 
   function drawStage() {
-    // Background gradient
+    if (activeDomain) {
+      drawDomainStage(activeDomain);
+      return;
+    }
+
     const sky = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
     sky.addColorStop(0, '#121622');
     sky.addColorStop(0.65, '#191f2f');
@@ -410,32 +528,27 @@ window.StickFight = window.StickFight || {};
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, CANVAS_W, GROUND_Y);
 
-    // Subtle dojo moon / spotlight glow
     const glow = ctx.createRadialGradient(CANVAS_W * 0.5, 220, 20, CANVAS_W * 0.5, 220, 340);
     glow.addColorStop(0, 'rgba(245, 158, 11, 0.10)');
     glow.addColorStop(1, 'rgba(245, 158, 11, 0)');
     ctx.fillStyle = glow;
     ctx.fillRect(0, 0, CANVAS_W, GROUND_Y);
 
-    // Minimalist architectural dojo pillars
     ctx.fillStyle = 'rgba(10, 13, 20, 0.42)';
     const pillars = [120, 340, 760, 980];
     for (const px of pillars) {
       ctx.fillRect(px - 16, 40, 32, GROUND_Y - 40);
     }
 
-    // Horizon molding
     ctx.fillStyle = '#121621';
     ctx.fillRect(0, GROUND_Y - 22, CANVAS_W, 22);
 
-    // Floor surface
     const floor = ctx.createLinearGradient(0, GROUND_Y, 0, CANVAS_H);
     floor.addColorStop(0, '#262e42');
     floor.addColorStop(1, '#141824');
     ctx.fillStyle = floor;
     ctx.fillRect(0, GROUND_Y, CANVAS_W, CANVAS_H - GROUND_Y);
 
-    // Perspective floor grid (great for judging footsies / spacing!)
     ctx.strokeStyle = 'rgba(148, 163, 184, 0.14)';
     ctx.lineWidth = 1;
     const centerX = CANVAS_W * 0.5;
@@ -446,7 +559,6 @@ window.StickFight = window.StickFight || {};
       ctx.stroke();
     }
 
-    // Ground horizon line
     ctx.strokeStyle = 'rgba(226, 232, 240, 0.35)';
     ctx.lineWidth = 2;
     ctx.beginPath();
@@ -454,16 +566,82 @@ window.StickFight = window.StickFight || {};
     ctx.lineTo(CANVAS_W, GROUND_Y);
     ctx.stroke();
 
-    // Stage corner markers
     ctx.fillStyle = 'rgba(245, 158, 11, 0.35)';
     ctx.fillRect(STAGE_LEFT - 3, GROUND_Y - 10, 6, 10);
     ctx.fillRect(STAGE_RIGHT - 3, GROUND_Y - 10, 6, 10);
   }
 
+  function drawDomainStage(dom) {
+    const isP1 = dom.owner.id === 'p1';
+    const primary = isP1 ? '#38bdf8' : '#f43f5e';
+    const deep = isP1 ? '#081226' : '#220710';
+    const t = (dom.maxFrames - dom.framesLeft) * 0.03;
+
+    // Dark mystical void sky
+    const sky = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
+    sky.addColorStop(0, '#04050a');
+    sky.addColorStop(1, deep);
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+
+    // Giant rotating cursed seal in background
+    ctx.save();
+    ctx.translate(CANVAS_W * 0.5, 245);
+    ctx.rotate(t * 0.35);
+    ctx.strokeStyle = primary;
+    ctx.globalAlpha = 0.28;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(0, 0, 175, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.setLineDash([24, 14]);
+    ctx.beginPath();
+    ctx.arc(0, 0, 140, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Geometric star inside seal
+    ctx.beginPath();
+    for (let i = 0; i < 6; i++) {
+      const a = (Math.PI * 2 * i) / 6;
+      const x = Math.cos(a) * 140;
+      const y = Math.sin(a) * 140;
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.closePath();
+    ctx.stroke();
+    ctx.restore();
+
+    // Glowing domain floor
+    ctx.fillStyle = isP1 ? 'rgba(14, 42, 71, 0.72)' : 'rgba(69, 10, 26, 0.72)';
+    ctx.fillRect(0, GROUND_Y, CANVAS_W, CANVAS_H - GROUND_Y);
+
+    ctx.strokeStyle = primary;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(0, GROUND_Y);
+    ctx.lineTo(CANVAS_W, GROUND_Y);
+    ctx.stroke();
+
+    // Domain duration bar & name at bottom center
+    const pct = dom.framesLeft / dom.maxFrames;
+    ctx.save();
+    ctx.font = 'italic 900 13px "Segoe UI", system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = primary;
+    ctx.fillText(`DOMÍNIO ATIVO: ${dom.owner.domainName} (ACERTO CERTO)`, CANVAS_W * 0.5, GROUND_Y + 34);
+    ctx.fillStyle = 'rgba(0,0,0,0.6)';
+    ctx.fillRect(CANVAS_W * 0.5 - 140, GROUND_Y + 44, 280, 6);
+    ctx.fillStyle = primary;
+    ctx.fillRect(CANVAS_W * 0.5 - 140, GROUND_Y + 44, 280 * pct, 6);
+    ctx.restore();
+  }
+
   function render() {
     ctx.save();
 
-    // Screen shake
     if (shakeMag > 0) {
       const sx = (Math.random() - 0.5) * shakeMag * 2;
       const sy = (Math.random() - 0.5) * shakeMag * 2;
@@ -472,7 +650,6 @@ window.StickFight = window.StickFight || {};
 
     drawStage();
 
-    // Draw attacking fighter on top for crisp visual priority
     if (p1.state === 'ATTACK' && p2.state !== 'ATTACK') {
       p2.draw(ctx, showHitboxes);
       p1.draw(ctx, showHitboxes);
@@ -481,11 +658,11 @@ window.StickFight = window.StickFight || {};
       p2.draw(ctx, showHitboxes);
     }
 
+    projectiles.draw(ctx);
     fx.draw(ctx);
     ctx.restore();
   }
 
-  // Fixed-timestep 60 FPS loop
   let lastTime = performance.now();
   let accumulator = 0;
 

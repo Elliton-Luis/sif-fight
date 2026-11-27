@@ -270,6 +270,68 @@ body {
   gap: 8px;
 }
 
+.energy-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.energy-track {
+  position: relative;
+  flex: 1;
+  height: 9px;
+  background: rgba(12, 10, 22, 0.85);
+  border: 1px solid rgba(192, 132, 252, 0.35);
+  border-radius: 99px;
+  overflow: hidden;
+}
+
+.energy-fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 30%;
+  background: linear-gradient(90deg, #7e22ce, #c084fc);
+  box-shadow: 0 0 10px rgba(168, 85, 247, 0.65);
+  transition: width 0.06s linear;
+}
+
+.energy-fill-right {
+  left: auto;
+  right: 0;
+  background: linear-gradient(270deg, #7e22ce, #c084fc);
+}
+
+.energy-fill.ready {
+  background: linear-gradient(90deg, #dc2626, #a855f7, #f43f5e);
+  box-shadow: 0 0 14px rgba(244, 63, 94, 0.9);
+}
+
+.energy-label {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.68rem;
+  font-weight: 800;
+  color: #d8b4fe;
+  min-width: 56px;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8);
+}
+
+.energy-row-right .energy-label {
+  text-align: right;
+}
+
+.combo-mult {
+  font-size: 0.82rem;
+  font-weight: 900;
+  color: #fb923c;
+  background: rgba(15, 17, 26, 0.82);
+  border: 1px solid rgba(251, 146, 60, 0.5);
+  padding: 1px 6px;
+  border-radius: 5px;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8);
+}
+
 .stamina-track {
   width: 140px;
   height: 6px;

@@ -4,15 +4,13 @@ window.StickFight = window.StickFight || {};
   class AIController {
     constructor() {
       this.decisionTimer = 0;
-      this.intent = 'idle'; // idle | approach | retreat | block | crouchBlock | attack
-      this.comboStep = 0;
+      this.intent = 'idle';
       this.reactionDelay = 0;
     }
 
     reset() {
       this.decisionTimer = 10;
       this.intent = 'idle';
-      this.comboStep = 0;
       this.reactionDelay = 0;
     }
 
@@ -22,13 +20,17 @@ window.StickFight = window.StickFight || {};
         right: false,
         up: false,
         down: false,
-        light: false,
-        heavy: false,
+        punch: false,
+        kick: false,
+        special: false,
         dash: false,
+        magicEnergy: false,
+        magicFire: false,
+        domainShield: false,
+        domainExpand: false,
       };
 
       if (mode === 'training') {
-        // Training dummy: stands neutral (auto-recovers)
         return out;
       }
 
@@ -37,31 +39,50 @@ window.StickFight = window.StickFight || {};
       const fwdKey = dx >= 0 ? 'right' : 'left';
       const backKey = dx >= 0 ? 'left' : 'right';
 
-      // Reactive blocking if opponent is attacking within range
-      if (foe.state === 'ATTACK' && dist < 135 && me.canAct()) {
+      // Trigger Domain Expansion when energy >= 85 and in neutral!
+      if (me.energy >= 85 && me.grounded && me.canAct() && Math.random() < 0.03) {
+        out.domainExpand = true;
+        return out;
+      }
+
+      // Reactive blocking (or Simple Domain Shield if foe is casting / close heavy)
+      if (foe.state === 'ATTACK' && dist < 145 && me.canAct()) {
         if (this.reactionDelay <= 0) {
-          if (Math.random() < 0.62) {
-            const isLow = foe.currentMove && foe.currentMove.hitLevel === 'low';
-            this.intent = isLow ? 'crouchBlock' : 'block';
-            this.decisionTimer = 14;
+          if (Math.random() < 0.6) {
+            if (foe.currentMove && foe.currentMove.isMagic && me.energy >= 24 && Math.random() < 0.55) {
+              this.intent = 'domainShield';
+              this.decisionTimer = 18;
+            } else {
+              const isLow = foe.currentMove && foe.currentMove.hitLevel === 'low';
+              this.intent = isLow ? 'crouchBlock' : 'block';
+              this.decisionTimer = 14;
+            }
           }
           this.reactionDelay = 12;
         }
       }
       if (this.reactionDelay > 0) this.reactionDelay--;
 
-      // Combo follow-up if we just landed a hit!
+      // Combo follow-ups on hit!
       if (me.state === 'ATTACK' && me.moveHasHit && me.currentMove) {
-        if (me.moveName === 'jab' && Math.random() < 0.7) {
-          out.light = true;
+        if (me.moveName === 'jab' && Math.random() < 0.72) {
+          out.punch = true;
           return out;
         }
-        if (me.moveName === 'cross' && Math.random() < 0.65) {
-          if (Math.random() < 0.5) out.light = true;
-          else {
-            out.heavy = true;
-            if (Math.random() < 0.35) out.up = true;
-          }
+        if (me.moveName === 'straight' && Math.random() < 0.68) {
+          const r = Math.random();
+          if (r < 0.4) out.punch = true;       // Cruzado
+          else if (r < 0.75) out.kick = true;  // Chute Duplo
+          else out.special = true;             // Gancho
+          return out;
+        }
+        if (me.moveName === 'frontKick' && Math.random() < 0.62) {
+          out.kick = true; // Chute Duplo
+          return out;
+        }
+        if (me.moveName === 'sweep' && Math.random() < 0.45) {
+          out.down = true;
+          out.kick = true; // Rasteira Dupla
           return out;
         }
       }
@@ -95,30 +116,61 @@ window.StickFight = window.StickFight || {};
           out.down = true;
           break;
 
-        case 'attackLight':
-          out.light = true;
-          this.intent = 'idle';
-          this.decisionTimer = 12;
+        case 'domainShield':
+          if (me.energy > 14) out.domainShield = true;
+          else this.intent = 'idle';
           break;
 
-        case 'attackHeavy':
-          out.heavy = true;
+        case 'castEnergy':
+          out.magicEnergy = true;
+          this.intent = 'idle';
+          this.decisionTimer = 22;
+          break;
+
+        case 'castFire':
+          out.magicFire = true;
+          this.intent = 'idle';
+          this.decisionTimer = 26;
+          break;
+
+        case 'attackPunch':
+          out.punch = true;
+          this.intent = 'idle';
+          this.decisionTimer = 11;
+          break;
+
+        case 'attackStraight':
+          out[fwdKey] = true;
+          out.special = true;
+          this.intent = 'idle';
+          this.decisionTimer = 18;
+          break;
+
+        case 'attackDoubleKick':
+          out[fwdKey] = true;
+          out.kick = true;
           this.intent = 'idle';
           this.decisionTimer = 18;
           break;
 
         case 'attackSweep':
           out.down = true;
-          out.heavy = true;
+          out.kick = true;
           this.intent = 'idle';
-          this.decisionTimer = 20;
+          this.decisionTimer = 18;
+          break;
+
+        case 'attackDoubleSweep':
+          out.down = true;
+          out.special = true;
+          this.intent = 'idle';
+          this.decisionTimer = 22;
           break;
 
         case 'attackUpper':
-          out.up = true;
-          out.heavy = true;
+          out.special = true;
           this.intent = 'idle';
-          this.decisionTimer = 22;
+          this.decisionTimer = 20;
           break;
 
         case 'jumpIn':
@@ -130,9 +182,11 @@ window.StickFight = window.StickFight || {};
 
         case 'airFollow':
           out[fwdKey] = true;
-          if (!me.grounded && me.vy > -2 && dist < 130) {
-            out.heavy = Math.random() < 0.5;
-            out.light = !out.heavy;
+          if (!me.grounded && me.vy > -3 && dist < 160) {
+            const r = Math.random();
+            if (r < 0.45) out.kick = true;       // Voadora
+            else if (r < 0.78) out.special = true; // Voadora Mergulho
+            else out.punch = true;               // Joelhada
             this.intent = 'idle';
           }
           break;
@@ -145,7 +199,7 @@ window.StickFight = window.StickFight || {};
     }
 
     pickIntent(me, foe, dist) {
-      // Anti-air if foe jumps close
+      // Anti-air Uppercut if foe jumps close
       if (!foe.grounded && dist < 130 && me.grounded && Math.random() < 0.55) {
         this.intent = 'attackUpper';
         this.decisionTimer = 14;
@@ -154,10 +208,13 @@ window.StickFight = window.StickFight || {};
 
       if (dist > 220) {
         const r = Math.random();
-        if (r < 0.72) {
+        if (me.magicCooldown <= 0 && me.energy >= 35 && r < 0.24) {
+          this.intent = Math.random() < 0.5 ? 'castFire' : 'castEnergy';
+          this.decisionTimer = 16;
+        } else if (r < 0.68) {
           this.intent = 'approach';
           this.decisionTimer = 18 + Math.floor(Math.random() * 18);
-        } else if (r < 0.88) {
+        } else if (r < 0.90) {
           this.intent = 'jumpIn';
           this.decisionTimer = 14;
         } else {
@@ -166,35 +223,40 @@ window.StickFight = window.StickFight || {};
         }
       } else if (dist > 115) {
         const r = Math.random();
-        if (r < 0.42) {
+        if (r < 0.34) {
           this.intent = 'approach';
           this.decisionTimer = 12 + Math.floor(Math.random() * 12);
-        } else if (r < 0.62) {
-          this.intent = 'attackHeavy';
+        } else if (r < 0.52) {
+          this.intent = 'attackDoubleKick';
           this.decisionTimer = 10;
-        } else if (r < 0.76) {
-          this.intent = 'attackSweep';
+        } else if (r < 0.66) {
+          this.intent = 'attackStraight';
           this.decisionTimer = 10;
-        } else if (r < 0.88) {
-          this.intent = 'retreat';
-          this.decisionTimer = 14;
-        } else {
+        } else if (r < 0.78) {
+          this.intent = 'attackDoubleSweep';
+          this.decisionTimer = 10;
+        } else if (r < 0.90) {
           this.intent = 'jumpIn';
           this.decisionTimer = 12;
+        } else {
+          this.intent = 'retreat';
+          this.decisionTimer = 14;
         }
       } else {
-        // Close range footsies
         const r = Math.random();
-        if (r < 0.42) {
-          this.intent = 'attackLight';
+        if (r < 0.36) {
+          this.intent = 'attackPunch';
           this.decisionTimer = 8;
-        } else if (r < 0.58) {
+        } else if (r < 0.52) {
           this.intent = 'attackSweep';
           this.decisionTimer = 10;
-        } else if (r < 0.72) {
-          this.intent = 'attackHeavy';
+        } else if (r < 0.68) {
+          this.intent = 'attackDoubleKick';
           this.decisionTimer = 12;
-        } else if (r < 0.86) {
+        } else if (r < 0.80) {
+          this.intent = 'attackUpper';
+          this.decisionTimer = 12;
+        } else if (r < 0.90) {
           this.intent = 'block';
           this.decisionTimer = 14;
         } else {
