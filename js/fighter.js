@@ -1425,7 +1425,7 @@ window.StickFight = window.StickFight || {};
         ctx.shadowColor = '#c084fc';
         ctx.shadowBlur = 14;
       }
-      SF.Poses.drawSkeleton(ctx, this.joints, this.color, 6.5, false, this.accent, this.ribbon);
+      SF.Poses.drawSkeleton(ctx, this.joints, this.color, 6.5, false, this.accent, this.ribbon, this.charId, this.facing);
       ctx.restore();
 
       if (this.state === 'ATTACK' && this.moveName === 'castFireArrow' && this.currentMove && this.stateFrame < this.currentMove.startup) {

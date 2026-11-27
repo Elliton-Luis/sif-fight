@@ -450,12 +450,15 @@ window.StickFight = window.StickFight || {};
   }
 
   /**
-   * Draws an articulated stickman from world-space joints.
+   * Draws an articulated stickman from world-space joints with character-specific visual identity.
    */
-  function drawSkeleton(ctx, j, color, lineWidth = 6.5, silhouetteOnly = false, accentColor = null, headbandTrail = null) {
+  function drawSkeleton(ctx, j, color, lineWidth = 6.5, silhouetteOnly = false, accentColor = null, headbandTrail = null, charId = null, facing = 1) {
     ctx.save();
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
+
+    // Todo has a slightly broader, heavier athletic build
+    const lw = (!silhouetteOnly && charId === 'todo') ? lineWidth * 1.24 : lineWidth;
 
     const drawSeg = (a, b, stroke, width) => {
       ctx.strokeStyle = stroke;
@@ -466,21 +469,60 @@ window.StickFight = window.StickFight || {};
       ctx.stroke();
     };
 
-    // Slightly darker shade for back limbs to create instant depth clarity
     const backColor = silhouetteOnly ? color : shadeColor(color, -26);
 
+    // Megumi subtle shadow wisps at feet
+    if (!silhouetteOnly && charId === 'megumi') {
+      ctx.fillStyle = 'rgba(16, 185, 129, 0.28)';
+      ctx.beginPath();
+      ctx.ellipse((j.fFoot.x + j.bFoot.x) * 0.5, Math.max(j.fFoot.y, j.bFoot.y), 24, 6, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
     // Back leg & back arm
-    drawSeg(j.hip, j.bKnee, backColor, lineWidth);
-    drawSeg(j.bKnee, j.bFoot, backColor, lineWidth * 0.92);
-    drawSeg(j.shoulder, j.bElbow, backColor, lineWidth * 0.92);
-    drawSeg(j.bElbow, j.bHand, backColor, lineWidth * 0.85);
+    drawSeg(j.hip, j.bKnee, backColor, lw);
+    drawSeg(j.bKnee, j.bFoot, backColor, lw * 0.92);
+    drawSeg(j.shoulder, j.bElbow, backColor, lw * 0.92);
+    drawSeg(j.bElbow, j.bHand, backColor, lw * 0.85);
 
     // Torso
-    drawSeg(j.hip, j.shoulder, color, lineWidth * 1.15);
+    drawSeg(j.hip, j.shoulder, color, lw * (charId === 'todo' ? 1.32 : 1.15));
+
+    // Character-specific collar / torso details
+    if (!silhouetteOnly) {
+      if (charId === 'itadori') {
+        // Red hoodie collar around shoulders
+        ctx.strokeStyle = '#dc2626';
+        ctx.lineWidth = 6;
+        ctx.beginPath();
+        ctx.arc(j.shoulder.x, j.shoulder.y - 2, 10, 0.1 * Math.PI, 0.9 * Math.PI);
+        ctx.stroke();
+      } else if (charId === 'megumi') {
+        // High dark Jujutsu collar
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 7;
+        ctx.beginPath();
+        ctx.moveTo(j.shoulder.x - 7, j.shoulder.y - 3);
+        ctx.lineTo(j.shoulder.x + 7, j.shoulder.y - 3);
+        ctx.stroke();
+      } else if (charId === 'subuxa') {
+        // Cursed black stripes on torso
+        ctx.strokeStyle = '#09090b';
+        ctx.lineWidth = 2.5;
+        const midX = (j.hip.x + j.shoulder.x) * 0.5;
+        const midY = (j.hip.y + j.shoulder.y) * 0.5;
+        ctx.beginPath();
+        ctx.moveTo(midX - 5, midY - 4);
+        ctx.lineTo(midX + 5, midY - 4);
+        ctx.moveTo(midX - 5, midY + 4);
+        ctx.lineTo(midX + 5, midY + 4);
+        ctx.stroke();
+      }
+    }
 
     // Front leg
-    drawSeg(j.hip, j.fKnee, color, lineWidth);
-    drawSeg(j.fKnee, j.fFoot, color, lineWidth * 0.94);
+    drawSeg(j.hip, j.fKnee, color, lw);
+    drawSeg(j.fKnee, j.fFoot, color, lw * 0.94);
 
     // Head
     ctx.fillStyle = color;
@@ -488,18 +530,132 @@ window.StickFight = window.StickFight || {};
     ctx.arc(j.head.x, j.head.y, BONES.headRadius, 0, Math.PI * 2);
     ctx.fill();
 
-    // Headband + trailing ribbon for personality & motion readability
+    // Character-specific head, hair, blindfold, scars & headband ribbon
     if (!silhouetteOnly && accentColor) {
-      ctx.strokeStyle = accentColor;
-      ctx.lineWidth = 4.5;
-      ctx.beginPath();
-      ctx.moveTo(j.head.x - BONES.headRadius + 1, j.head.y - 3);
-      ctx.lineTo(j.head.x + BONES.headRadius - 1, j.head.y - 3);
-      ctx.stroke();
+      const hx = j.head.x;
+      const hy = j.head.y;
+      const r = BONES.headRadius;
+      const f = facing || 1;
 
+      if (charId === 'gogo') {
+        // Spiky white hair on top
+        ctx.fillStyle = '#f8fafc';
+        ctx.beginPath();
+        ctx.moveTo(hx - 11, hy - 6);
+        ctx.lineTo(hx - 13, hy - 19);
+        ctx.lineTo(hx - 4, hy - 14);
+        ctx.lineTo(hx + 2, hy - 22);
+        ctx.lineTo(hx + 7, hy - 14);
+        ctx.lineTo(hx + 14, hy - 18);
+        ctx.lineTo(hx + 11, hy - 6);
+        ctx.closePath();
+        ctx.fill();
+
+        // Iconic black blindfold across eyes
+        ctx.fillStyle = '#09090b';
+        ctx.fillRect(hx - r + 1, hy - 6, (r - 1) * 2, 7);
+        // Subtle cyan sheen on blindfold
+        ctx.strokeStyle = accentColor;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(hx - r + 2, hy - 6);
+        ctx.lineTo(hx + r - 2, hy - 6);
+        ctx.stroke();
+      } else if (charId === 'subuxa') {
+        // Spiky swept-back pink-red hair
+        ctx.fillStyle = '#fb7185';
+        ctx.beginPath();
+        ctx.moveTo(hx - 11 * f, hy - 5);
+        ctx.lineTo(hx - 16 * f, hy - 17);
+        ctx.lineTo(hx - 4 * f, hy - 13);
+        ctx.lineTo(hx + 1 * f, hy - 21);
+        ctx.lineTo(hx + 9 * f, hy - 13);
+        ctx.lineTo(hx + 11 * f, hy - 6);
+        ctx.closePath();
+        ctx.fill();
+
+        // Forehead cursed markings + 2 pairs of fierce red eyes
+        ctx.strokeStyle = '#09090b';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(hx - 5, hy - 8);
+        ctx.lineTo(hx + 5, hy - 8);
+        ctx.stroke();
+
+        ctx.fillStyle = '#ef4444';
+        ctx.beginPath();
+        ctx.arc(hx + 4 * f, hy - 3, 2, 0, Math.PI * 2);
+        ctx.arc(hx + 4 * f, hy + 2, 1.6, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (charId === 'itadori') {
+        // Spiky pink-orange hair + fierce headband accent
+        ctx.fillStyle = '#fb923c';
+        ctx.beginPath();
+        ctx.moveTo(hx - 11, hy - 5);
+        ctx.lineTo(hx - 14, hy - 15);
+        ctx.lineTo(hx - 4, hy - 14);
+        ctx.lineTo(hx + 2, hy - 19);
+        ctx.lineTo(hx + 10, hy - 13);
+        ctx.lineTo(hx + 12, hy - 5);
+        ctx.closePath();
+        ctx.fill();
+
+        // Undercut dark side line
+        ctx.strokeStyle = '#1e293b';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(hx - 10 * f, hy - 3);
+        ctx.lineTo(hx - 3 * f, hy - 3);
+        ctx.stroke();
+      } else if (charId === 'todo') {
+        // Samurai topknot bun!
+        ctx.fillStyle = '#1e1b4b';
+        ctx.beginPath();
+        ctx.arc(hx - 4 * f, hy - r - 4, 6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = accentColor;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(hx - 9 * f, hy - r);
+        ctx.lineTo(hx + 1 * f, hy - r);
+        ctx.stroke();
+
+        // Diagonal scar across face
+        ctx.strokeStyle = '#7c2d12';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(hx + 1 * f, hy - 6);
+        ctx.lineTo(hx + 7 * f, hy + 6);
+        ctx.stroke();
+      } else if (charId === 'megumi') {
+        // Sharp wild dark sea-urchin spikes radiating around head!
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath();
+        ctx.moveTo(hx - 12, hy - 2);
+        ctx.lineTo(hx - 20, hy - 10);
+        ctx.lineTo(hx - 10, hy - 10);
+        ctx.lineTo(hx - 13, hy - 22);
+        ctx.lineTo(hx - 2, hy - 14);
+        ctx.lineTo(hx + 5, hy - 23);
+        ctx.lineTo(hx + 9, hy - 13);
+        ctx.lineTo(hx + 19, hy - 14);
+        ctx.lineTo(hx + 12, hy - 4);
+        ctx.closePath();
+        ctx.fill();
+      } else {
+        // Default headband
+        ctx.strokeStyle = accentColor;
+        ctx.lineWidth = 4.5;
+        ctx.beginPath();
+        ctx.moveTo(hx - r + 1, hy - 3);
+        ctx.lineTo(hx + r - 1, hy - 3);
+        ctx.stroke();
+      }
+
+      // Flowing headband/energy ribbon tail for motion readability
       if (headbandTrail && headbandTrail.length > 1) {
         ctx.strokeStyle = accentColor;
-        ctx.lineWidth = 3.5;
+        ctx.lineWidth = 3.2;
         ctx.beginPath();
         ctx.moveTo(headbandTrail[0].x, headbandTrail[0].y);
         for (let i = 1; i < headbandTrail.length; i++) {
@@ -510,15 +666,24 @@ window.StickFight = window.StickFight || {};
     }
 
     // Front arm
-    drawSeg(j.shoulder, j.fElbow, color, lineWidth * 0.95);
-    drawSeg(j.fElbow, j.fHand, color, lineWidth * 0.88);
+    drawSeg(j.shoulder, j.fElbow, color, lw * 0.95);
+    drawSeg(j.fElbow, j.fHand, color, lw * 0.88);
 
-    // Subtle glowing fist/foot highlights on active hands/feet when not silhouette
+    // Subuxa wrist cursed markings
+    if (!silhouetteOnly && charId === 'subuxa') {
+      ctx.strokeStyle = '#09090b';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(j.fHand.x, j.fHand.y, 4.5, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // Glowing fist highlights
     if (!silhouetteOnly && accentColor) {
       ctx.fillStyle = accentColor;
       ctx.beginPath();
-      ctx.arc(j.fHand.x, j.fHand.y, 4.2, 0, Math.PI * 2);
-      ctx.arc(j.bHand.x, j.bHand.y, 3.6, 0, Math.PI * 2);
+      ctx.arc(j.fHand.x, j.fHand.y, charId === 'todo' ? 5.0 : 4.2, 0, Math.PI * 2);
+      ctx.arc(j.bHand.x, j.bHand.y, charId === 'todo' ? 4.4 : 3.6, 0, Math.PI * 2);
       ctx.fill();
     }
 
