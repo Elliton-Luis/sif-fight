@@ -15,8 +15,9 @@ window.StickFight = window.StickFight || {};
 
   // Jujutsu / Cursed Energy tuning
   const ENERGY_SURVIVAL_REGEN = 0.095; // ~5.7 energy/sec just by surviving
-  const DOMAIN_SHIELD_DRAIN = 0.88;    // Heavy drain while holding Domain Shield
-  const DOMAIN_SHIELD_HIT_COST = 14;   // Extra energy consumed when shielding a hit
+  const DOMAIN_SHIELD_DRAIN = 0.26;    // Moderate drain (~15.6/sec) for Simple Domain
+  const DOMAIN_SHIELD_HIT_COST = 8;    // Energy consumed when nullifying a sure-hit / ranged spell
+  const SIMPLE_DOMAIN_RADIUS = 115;    // Visual & functional radius of Simple Domain
   const DOMAIN_EXPANSION_COST = 85;    // Massive cost for Domain Expansion (Sure-Hit)
   const KOKUSEN_BASE_CHANCE = 0.12;    // 12% lucky chance on melee hits
   const KOKUSEN_HEAVY_CHANCE = 0.18;   // 18% on heavy hits or 3+ combo
@@ -657,24 +658,31 @@ window.StickFight = window.StickFight || {};
       const hitX = (this.x + attacker.x) * 0.5;
       const hitY = this.y + (hitData.hitLevel === 'low' ? -28 : -84);
 
-      // 1. Simple Domain Shield absorbs ALL hits (including Sure-Hit & Magic) at heavy energy cost!
+      // 1. Simple Domain: passable barrier that nullifies Domain Sure-Hits & ranged magic from outside,
+      //    but the opponent CAN step inside the circle and land melee hits!
       if (this.isDomainShielding()) {
-        const drain = sureHit ? DOMAIN_SHIELD_HIT_COST * 1.6 : DOMAIN_SHIELD_HIT_COST;
-        this.energy = Math.max(0, this.energy - drain);
-        this.vx = attacker.facing * (hitData.knockbackX * 0.45);
-        SF.Sound.block();
-        fx.spawnBlockSpark(hitX, hitY, attacker.facing);
+        const attackerInside = Math.abs(attacker.x - this.x) < SIMPLE_DOMAIN_RADIUS;
+        const blocksThisHit =
+          Boolean(hitData.isDomainStrike) ||
+          (Boolean(hitData.isMagic) && !attackerInside);
 
-        if (this.energy <= 0) {
-          SF.Sound.shieldBreak();
-          fx.spawnText(this.x, this.y - 138, 'DOMÍNIO QUEBRADO!', '#f43f5e');
-          this.state = 'HITSTUN';
-          this.stateFrame = 0;
-          this.hitstunFrames = 24;
-        } else {
-          fx.spawnText(this.x, this.y - 134, 'DOMÍNIO!', '#a855f7');
+        if (blocksThisHit) {
+          this.energy = Math.max(0, this.energy - DOMAIN_SHIELD_HIT_COST);
+          SF.Sound.block();
+          fx.spawnBlockSpark(hitX, hitY, attacker.facing);
+
+          if (this.energy <= 0) {
+            SF.Sound.shieldBreak();
+            fx.spawnText(this.x, this.y - 138, 'DOMÍNIO QUEBRADO!', '#f43f5e');
+            this.state = 'HITSTUN';
+            this.stateFrame = 0;
+            this.hitstunFrames = 22;
+          } else {
+            fx.spawnText(this.x, this.y - 134, 'DOMÍNIO SIMPLES!', '#c084fc');
+          }
+          return { blocked: true, hitstop: 4, shake: 3 };
         }
-        return { blocked: true, hitstop: 5, shake: 4 };
+        // Otherwise: attacker stepped inside the Simple Domain — melee/close hit goes right through!
       }
 
       // 2. Normal directional block (bypassed by Domain Expansion Sure-Hit!)
@@ -928,36 +936,37 @@ window.StickFight = window.StickFight || {};
       ctx.save();
       const cx = this.x;
       const cy = this.y - 62;
-      const radius = 64 + Math.sin(this.idleTime * 0.25) * 3;
+      const radius = SIMPLE_DOMAIN_RADIUS;
       const energyRatio = Math.max(0.2, this.energy / this.maxEnergy);
 
-      // Translucent cursed barrier dome
-      const grad = ctx.createRadialGradient(cx, cy, radius * 0.3, cx, cy, radius);
-      grad.addColorStop(0, 'rgba(168, 85, 247, 0.04)');
-      grad.addColorStop(0.8, 'rgba(168, 85, 247, 0.24)');
-      grad.addColorStop(1, 'rgba(192, 132, 252, 0.55)');
+      // Subtle passable aura ring (open/translucent so it clearly reads as enterable)
+      const grad = ctx.createRadialGradient(cx, cy, radius * 0.45, cx, cy, radius);
+      grad.addColorStop(0, 'rgba(168, 85, 247, 0.02)');
+      grad.addColorStop(0.85, 'rgba(168, 85, 247, 0.14)');
+      grad.addColorStop(1, 'rgba(192, 132, 252, 0.38)');
       ctx.fillStyle = grad;
       ctx.beginPath();
       ctx.arc(cx, cy, radius, 0, Math.PI * 2);
       ctx.fill();
 
-      // Rotating geometric seal ring
+      // Rotating dashed Simple Domain boundary
       ctx.translate(cx, cy);
-      ctx.rotate(this.idleTime * 0.04);
-      ctx.strokeStyle = `rgba(216, 180, 254, ${0.4 + energyRatio * 0.55})`;
-      ctx.lineWidth = 2.5;
-      ctx.setLineDash([14, 8]);
+      ctx.rotate(this.idleTime * 0.03);
+      ctx.strokeStyle = `rgba(216, 180, 254, ${0.35 + energyRatio * 0.5})`;
+      ctx.lineWidth = 2;
+      ctx.setLineDash([16, 12]);
       ctx.beginPath();
       ctx.arc(0, 0, radius, 0, Math.PI * 2);
       ctx.stroke();
 
-      // Floor domain circle
+      // Ground Simple Domain circle showing the exact enterable boundary
       ctx.restore();
       ctx.save();
-      ctx.strokeStyle = 'rgba(192, 132, 252, 0.8)';
-      ctx.lineWidth = 2;
+      ctx.strokeStyle = 'rgba(192, 132, 252, 0.85)';
+      ctx.lineWidth = 2.5;
+      ctx.setLineDash([12, 8]);
       ctx.beginPath();
-      ctx.ellipse(this.x, this.groundY + 1, 62, 12, 0, 0, Math.PI * 2);
+      ctx.ellipse(this.x, this.groundY + 1, radius, 16, 0, 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
     }
