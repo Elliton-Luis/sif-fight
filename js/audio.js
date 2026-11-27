@@ -349,6 +349,44 @@ window.StickFight = window.StickFight || {};
       osc.start(now);
       osc.stop(now + 0.26);
     },
+
+    ultimate() {
+      const c = ensureContext();
+      if (!c) return;
+      const now = c.currentTime;
+
+      // Massive resonant sub-bass boom
+      const sub = c.createOscillator();
+      sub.type = 'sawtooth';
+      sub.frequency.setValueAtTime(160, now);
+      sub.frequency.exponentialRampToValueAtTime(22, now + 0.72);
+
+      const subGain = c.createGain();
+      subGain.gain.setValueAtTime(0.42, now);
+      subGain.gain.exponentialRampToValueAtTime(0.001, now + 0.76);
+      sub.connect(subGain);
+      subGain.connect(c.destination);
+      sub.start(now);
+      sub.stop(now + 0.78);
+
+      // Spatial tear high sweep
+      const noise = c.createBufferSource();
+      noise.buffer = makeNoiseBuffer(c, 0.45);
+      const filter = c.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.setValueAtTime(3200, now);
+      filter.frequency.exponentialRampToValueAtTime(280, now + 0.45);
+      filter.Q.value = 1.6;
+
+      const nGain = c.createGain();
+      nGain.gain.setValueAtTime(0.34, now);
+      nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.46);
+      noise.connect(filter);
+      filter.connect(nGain);
+      nGain.connect(c.destination);
+      noise.start(now);
+      noise.stop(now + 0.48);
+    },
   };
 
   SF.Sound = Sound;

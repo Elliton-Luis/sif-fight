@@ -23,6 +23,69 @@ window.StickFight = window.StickFight || {};
       const startX = owner.x + owner.facing * 46;
       const startY = owner.y - 84;
 
+      if (type === 'hollowPurple') {
+        this.list.push({
+          owner,
+          type: 'hollowPurple',
+          facing: owner.facing,
+          x: startX + owner.facing * 26,
+          y: startY - 6,
+          vx: owner.facing * 18.5,
+          vy: 0,
+          radius: 52,
+          isUltimate: true,
+          damage: 38,
+          hitstun: 34,
+          blockstun: 22,
+          hitstop: 18,
+          knockbackX: 17,
+          knockbackY: -8.5,
+          knockdown: true,
+          heavy: true,
+          hitLevel: 'mid',
+          isMagic: true,
+          sureHit: true, // Always bypasses normal block!
+          colorMain: '#9333ea',
+          colorCore: '#f5d0fe',
+          life: 0,
+          maxLife: 85,
+          alive: true,
+        });
+        return;
+      }
+
+      if (type === 'worldSlash') {
+        this.list.push({
+          owner,
+          type: 'worldSlash',
+          facing: owner.facing,
+          x: startX + owner.facing * 24,
+          y: startY - 10,
+          vx: owner.facing * 24.5,
+          vy: 0,
+          radius: 58,
+          isUltimate: true,
+          piercesSimpleDomain: true, // Cuts space itself!
+          damage: 38,
+          hitstun: 34,
+          blockstun: 22,
+          hitstop: 18,
+          knockbackX: 16,
+          knockbackY: -7.5,
+          knockdown: true,
+          heavy: true,
+          hitLevel: 'mid',
+          isMagic: true,
+          sureHit: true,
+          colorMain: '#09090b',
+          colorCore: '#ffffff',
+          life: 0,
+          maxLife: 70,
+          alive: true,
+        });
+        return;
+      }
+
       if (type === 'redOrb') {
         this.list.push({
           owner,
@@ -159,7 +222,7 @@ window.StickFight = window.StickFight || {};
         }
 
         // During Domain Expansion (Sure-Hit), magic spells lock straight onto the opponent!
-        if (pr.sureHit && target.state !== 'KO') {
+        if (pr.sureHit && !pr.isUltimate && target.state !== 'KO') {
           const tx = target.x;
           const ty = target.y - 68;
           const dx = tx - pr.x;
@@ -202,6 +265,37 @@ window.StickFight = window.StickFight || {};
             gravity: 0,
             type: 'spark',
           });
+        } else if (pr.type === 'hollowPurple') {
+          for (let k = 0; k < 3; k++) {
+            const a = Math.random() * Math.PI * 2;
+            fx.particles.push({
+              x: pr.x + Math.cos(a) * (24 + Math.random() * 34),
+              y: pr.y + Math.sin(a) * (24 + Math.random() * 34),
+              vx: -pr.vx * 0.25 + (Math.random() - 0.5) * 4,
+              vy: (Math.random() - 0.5) * 4,
+              size: 5 + Math.random() * 4,
+              color: Math.random() < 0.35 ? '#f5d0fe' : '#a855f7',
+              life: 0,
+              maxLife: 14,
+              gravity: 0,
+              type: 'spark',
+            });
+          }
+        } else if (pr.type === 'worldSlash') {
+          for (let k = 0; k < 3; k++) {
+            fx.particles.push({
+              x: pr.x - pr.vx * 0.3 + (Math.random() - 0.5) * 20,
+              y: pr.y + (Math.random() - 0.5) * 110,
+              vx: -pr.vx * 0.15,
+              vy: (Math.random() - 0.5) * 3,
+              size: 4,
+              color: Math.random() < 0.5 ? '#ffffff' : '#09090b',
+              life: 0,
+              maxLife: 10,
+              gravity: 0,
+              type: 'spark',
+            });
+          }
         } else if (pr.type === 'fireArrow') {
           for (let k = 0; k < 2; k++) {
             fx.particles.push({
@@ -259,8 +353,15 @@ window.StickFight = window.StickFight || {};
             if (dist < pr.radius + other.radius) {
               fx.spawnMagicExplosion((pr.x + other.x) * 0.5, (pr.y + other.y) * 0.5, '#fde047', '#ffffff');
               SF.Sound.block();
-              pr.alive = false;
-              other.alive = false;
+              // Ultimates obliterate normal projectiles and keep going!
+              if (pr.isUltimate && !other.isUltimate) {
+                other.alive = false;
+              } else if (other.isUltimate && !pr.isUltimate) {
+                pr.alive = false;
+              } else {
+                pr.alive = false;
+                other.alive = false;
+              }
               break;
             }
           }
@@ -413,8 +514,80 @@ window.StickFight = window.StickFight || {};
           this.drawRedOrb(ctx, pr);
         } else if (pr.type === 'fireArrow') {
           this.drawFireArrow(ctx, pr);
+        } else if (pr.type === 'hollowPurple') {
+          this.drawHollowPurple(ctx, pr);
+        } else if (pr.type === 'worldSlash') {
+          this.drawWorldSlash(ctx, pr);
         }
       }
+    }
+
+    drawHollowPurple(ctx, pr) {
+      ctx.save();
+      const pulse = 1 + Math.sin(pr.life * 0.6) * 0.08;
+      const r = pr.radius * pulse;
+
+      // Massive purple void aura
+      const grad = ctx.createRadialGradient(pr.x, pr.y, r * 0.15, pr.x, pr.y, r * 2.1);
+      grad.addColorStop(0, '#ffffff');
+      grad.addColorStop(0.28, '#e879f9');
+      grad.addColorStop(0.58, '#7e22ce');
+      grad.addColorStop(0.82, 'rgba(59, 7, 100, 0.65)');
+      grad.addColorStop(1, 'rgba(59, 7, 100, 0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(pr.x, pr.y, r * 2.1, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Rotating spatial distortion rings
+      ctx.save();
+      ctx.translate(pr.x, pr.y);
+      ctx.rotate(pr.life * 0.25);
+      ctx.strokeStyle = 'rgba(245, 208, 254, 0.85)';
+      ctx.lineWidth = 4;
+      ctx.setLineDash([22, 12]);
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 1.15, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+
+      // Blinding white-violet core
+      ctx.fillStyle = '#fdf4ff';
+      ctx.beginPath();
+      ctx.arc(pr.x, pr.y, r * 0.56, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    drawWorldSlash(ctx, pr) {
+      ctx.save();
+      ctx.translate(pr.x, pr.y);
+      const angle = Math.atan2(pr.vy, pr.vx);
+      ctx.rotate(angle);
+
+      // Colossal pitch-black spatial tear with intense white outline
+      ctx.shadowColor = '#ffffff';
+      ctx.shadowBlur = 24;
+      ctx.fillStyle = '#050507';
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 5;
+      ctx.lineJoin = 'round';
+
+      ctx.beginPath();
+      ctx.arc(-14, 0, 96, -Math.PI * 0.47, Math.PI * 0.47, false);
+      ctx.arc(-44, 0, 102, Math.PI * 0.38, -Math.PI * 0.38, true);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Inner razor reality-cut line
+      ctx.strokeStyle = 'rgba(244, 63, 94, 0.85)';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(-18, 0, 92, -Math.PI * 0.4, Math.PI * 0.4, false);
+      ctx.stroke();
+
+      ctx.restore();
     }
 
     drawScytheSlash(ctx, pr) {

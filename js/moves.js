@@ -452,6 +452,37 @@ window.StickFight = window.StickFight || {};
       activePose: 'bowReleasePose',
       cancelOnHit: [],
     },
+
+    // ================= ULTIMATOS (1x POR ROUND) =================
+    castHollowPurple: {
+      name: 'VAZIO ROXO',
+      startup: 32,
+      active: 6,
+      recovery: 22,
+      isMagic: true,
+      isUltimate: true,
+      magicType: 'hollowPurple',
+      energyCost: 0, // Handled specially: leaves fighter at 6 CE!
+      cooldown: 90,
+      windupPose: 'domainSign',
+      activePose: 'castPose',
+      cancelOnHit: [],
+    },
+
+    castWorldSlash: {
+      name: 'CORTE DO MUNDO',
+      startup: 30,
+      active: 6,
+      recovery: 22,
+      isMagic: true,
+      isUltimate: true,
+      magicType: 'worldSlash',
+      energyCost: 0, // Handled specially: leaves fighter at 6 CE!
+      cooldown: 90,
+      windupPose: 'domainSign',
+      activePose: 'heavyStraightActive',
+      cancelOnHit: [],
+    },
   };
 
   SF.MOVES = MOVES;

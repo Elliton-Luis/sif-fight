@@ -37,6 +37,7 @@ window.StickFight = window.StickFight || {};
       this.domainName = config.domainName || 'EXPANSÃO DE DOMÍNIO';
       this.signatureSpell = config.signatureSpell || 'castBlueOrb';
       this.secondarySpell = config.secondarySpell || 'castRedOrb';
+      this.ultimateSpell = config.ultimateSpell || 'castHollowPurple';
       this.color = config.color;
       this.accent = config.accent;
       this.spawnX = config.x;
@@ -72,6 +73,7 @@ window.StickFight = window.StickFight || {};
       this.shieldBreakStun = 0;
       this.domainsUsed = 0;
       this.techniqueBurnout = false;
+      this.ultimateUsed = false;
       this.simpleDomainActive = false;
       this.pinnedByRed = false;
       this.blackFlashBonus = 0; // Grows continuously while not taking a hit!
@@ -113,6 +115,7 @@ window.StickFight = window.StickFight || {};
         dash: false,
         magic: false,
         magic2: false,
+        ultimate: false,
         domainShield: false,
         domainExpand: false,
         useReserve: false,
@@ -127,6 +130,7 @@ window.StickFight = window.StickFight || {};
         jump: 0,
         magic: 0,
         magic2: 0,
+        ultimate: 0,
         domainExpand: 0,
         useReserve: 0,
         heal: 0,
@@ -153,6 +157,7 @@ window.StickFight = window.StickFight || {};
       if (this.input.up && !this.prevInput.up) this.buffer.jump = BUFFER_WINDOW;
       if (this.input.magic && !this.prevInput.magic) this.buffer.magic = BUFFER_WINDOW;
       if (this.input.magic2 && !this.prevInput.magic2) this.buffer.magic2 = BUFFER_WINDOW;
+      if (this.input.ultimate && !this.prevInput.ultimate) this.buffer.ultimate = BUFFER_WINDOW;
       if (this.input.domainExpand && !this.prevInput.domainExpand) this.buffer.domainExpand = BUFFER_WINDOW;
       if (this.input.useReserve && !this.prevInput.useReserve) this.buffer.useReserve = BUFFER_WINDOW;
       if (this.input.heal && !this.prevInput.heal) this.buffer.heal = BUFFER_WINDOW;
@@ -314,14 +319,31 @@ window.StickFight = window.StickFight || {};
           fx.spawnText(this.x, this.y - 134, 'TÉCNICA QUEIMADA!', '#ef4444');
           return false;
         }
-        if (this.magicCooldown > 0 || this.energy < move.energyCost) {
-          return false;
-        }
-        this.energy = Math.max(0, this.energy - move.energyCost);
-        this.magicCooldown = move.cooldown;
-        if (this.energy <= 0) {
-          this.triggerExhaustionKO(fx);
-          return true;
+        if (move.isUltimate) {
+          if (this.ultimateUsed) {
+            fx.spawnText(this.x, this.y - 134, 'ULTIMATO JÁ USADO!', '#a855f7');
+            return false;
+          }
+          const req = this.inOwnDomain ? 40 : 60;
+          if (this.energy < req) {
+            fx.spawnText(this.x, this.y - 134, `PRECISA ${req} CE!`, '#a855f7');
+            return false;
+          }
+          // 1-shot ultimate: drains energy down to very low (6 CE) — huge risk!
+          this.ultimateUsed = true;
+          this.energy = Math.min(this.energy, 6);
+          this.magicCooldown = move.cooldown;
+          fx.spawnText(this.x, this.y - 146, `${move.name}!`, move.magicType === 'hollowPurple' ? '#c084fc' : '#ffffff');
+        } else {
+          if (this.magicCooldown > 0 || this.energy < move.energyCost) {
+            return false;
+          }
+          this.energy = Math.max(0, this.energy - move.energyCost);
+          this.magicCooldown = move.cooldown;
+          if (this.energy <= 0) {
+            this.triggerExhaustionKO(fx);
+            return true;
+          }
         }
       }
 
@@ -383,6 +405,7 @@ window.StickFight = window.StickFight || {};
     }
 
     update(opponent, fx, projectiles, allowControl, hasActiveDomain) {
+      this.inOwnDomain = Boolean(hasActiveDomain);
       for (const k in this.buffer) {
         if (this.buffer[k] > 0) this.buffer[k]--;
       }
@@ -632,6 +655,12 @@ window.StickFight = window.StickFight || {};
     }
 
     tryBufferedAttack(fx) {
+      // Character's exclusive Ultimate (1x per round, works on ground, air & inside Domain!)
+      if (this.buffer.ultimate > 0) {
+        this.buffer.ultimate = 0;
+        return this.startMove(this.ultimateSpell, fx);
+      }
+
       // Character's exclusive cursed techniques work BOTH on ground and in mid-air!
       if (this.buffer.magic2 > 0) {
         this.buffer.magic2 = 0;
@@ -695,7 +724,14 @@ window.StickFight = window.StickFight || {};
       if (m.isMagic && !this.magicSpawned && this.stateFrame >= m.startup) {
         this.magicSpawned = true;
         projectiles.spawn(this, m.magicType, hasActiveDomain);
-        if (m.magicType === 'fireArrow') SF.Sound.castFire();
+        if (m.isUltimate) {
+          SF.Sound.ultimate();
+          fx.screenFlash = {
+            color: m.magicType === 'hollowPurple' ? 'rgba(168, 85, 247, 0.35)' : 'rgba(255, 255, 255, 0.35)',
+            life: 0,
+            maxLife: 14,
+          };
+        } else if (m.magicType === 'fireArrow') SF.Sound.castFire();
         else if (m.magicType === 'blueOrb' || m.magicType === 'redOrb') SF.Sound.castEnergy();
         else SF.Sound.whiff(true);
       }
@@ -824,7 +860,8 @@ window.StickFight = window.StickFight || {};
 
       // 1. Simple Domain: passable barrier that nullifies Domain Sure-Hits & ranged magic from outside,
       //    but the opponent CAN step inside the circle and land melee hits!
-      if (this.isDomainShielding()) {
+      //    (Subuxa's World Cutting Slash cuts space itself and pierces Simple Domain!)
+      if (this.isDomainShielding() && !hitData.piercesSimpleDomain) {
         const attackerInside = Math.abs(attacker.x - this.x) < SIMPLE_DOMAIN_RADIUS;
         const blocksThisHit =
           Boolean(hitData.isDomainStrike) ||
@@ -1090,6 +1127,11 @@ window.StickFight = window.StickFight || {};
         this.drawChargingFireArrow(ctx);
       }
 
+      // Ultimate charging visuals (Gogo: Blue + Red converging into Purple | Subuxa: World Slash spatial cracks)
+      if (this.state === 'ATTACK' && this.currentMove && this.currentMove.isUltimate && this.stateFrame < this.currentMove.startup) {
+        this.drawChargingUltimate(ctx);
+      }
+
       // Simple Domain Shield visual barrier
       if (this.isDomainShielding()) {
         this.drawDomainShield(ctx);
@@ -1098,6 +1140,60 @@ window.StickFight = window.StickFight || {};
       if (showDebug) {
         this.drawDebugBoxes(ctx);
       }
+    }
+
+    drawChargingUltimate(ctx) {
+      const m = this.currentMove;
+      const t = Math.min(1, this.stateFrame / m.startup);
+      const cx = this.x + this.facing * 48;
+      const cy = this.y - 84;
+
+      ctx.save();
+      if (m.magicType === 'hollowPurple') {
+        // Blue & Red spheres converging into Hollow Purple!
+        const sep = (1 - t) * 54;
+        if (sep > 6) {
+          ctx.fillStyle = '#3b82f6';
+          ctx.shadowColor = '#3b82f6';
+          ctx.shadowBlur = 18;
+          ctx.beginPath();
+          ctx.arc(cx, cy - sep, 16, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = '#ef4444';
+          ctx.shadowColor = '#ef4444';
+          ctx.shadowBlur = 18;
+          ctx.beginPath();
+          ctx.arc(cx, cy + sep, 16, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        // Emerging purple core
+        const pr = 10 + t * 34;
+        const grad = ctx.createRadialGradient(cx, cy, 2, cx, cy, pr * 1.5);
+        grad.addColorStop(0, '#ffffff');
+        grad.addColorStop(0.4, '#c084fc');
+        grad.addColorStop(1, 'rgba(126, 34, 206, 0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(cx, cy, pr * 1.5, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        // World Slash: gathering black-and-white reality cracks around Subuxa
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2 + t * 2.5;
+        ctx.shadowColor = '#ffffff';
+        ctx.shadowBlur = 14;
+        for (let i = 0; i < 6; i++) {
+          const a = (Math.PI * 2 * i) / 6 + t * 2.2;
+          const r1 = 14 + (1 - t) * 44;
+          const r2 = r1 + 26 + t * 22;
+          ctx.beginPath();
+          ctx.moveTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1);
+          ctx.lineTo(cx + Math.cos(a) * r2, cy + Math.sin(a) * r2);
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
     }
 
     drawChargingFireArrow(ctx) {

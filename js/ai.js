@@ -26,6 +26,7 @@ window.StickFight = window.StickFight || {};
         dash: false,
         magic: false,
         magic2: false,
+        ultimate: false,
         domainShield: false,
         domainExpand: false,
         useReserve: false,
@@ -63,6 +64,12 @@ window.StickFight = window.StickFight || {};
       const dist = Math.abs(dx);
       const fwdKey = dx >= 0 ? 'right' : 'left';
       const backKey = dx >= 0 ? 'left' : 'right';
+
+      // Use 1-shot Ultimate (Corte do Mundo) when foe is low/mid HP and energy is ready!
+      if (!me.ultimateUsed && !me.techniqueBurnout && me.canAct() && me.energy >= 65 && foe.hp <= 55 && Math.random() < 0.02) {
+        out.ultimate = true;
+        return out;
+      }
 
       // Trigger Domain Expansion when energy >= 85, not burnt out, and haven't exceeded 2 safe domains!
       if (!me.techniqueBurnout && me.domainsUsed < 2 && me.energy >= 85 && me.grounded && me.canAct() && Math.random() < 0.03) {
