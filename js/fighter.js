@@ -532,6 +532,9 @@ window.StickFight = window.StickFight || {};
             this.stateFrame = 0;
             this.vx *= 0.5;
           } else if (this.state === 'ATTACK' && this.currentMove && this.currentMove.air) {
+            if (!this.moveHasHit && !this.moveWasBlocked) {
+              this.blackFlashBonus = 0;
+            }
             this.currentMove = null;
             this.moveName = null;
             this.state = 'IDLE';
@@ -726,6 +729,10 @@ window.StickFight = window.StickFight || {};
 
       const totalFrames = this.getMoveTotalFrames(m);
       if (this.stateFrame >= totalFrames) {
+        // Whiffing a melee attack resets Black Flash focus streak!
+        if (!m.isMagic && !this.moveHasHit && !this.moveWasBlocked) {
+          this.blackFlashBonus = 0;
+        }
         this.currentMove = null;
         this.moveName = null;
         this.state = this.grounded ? (this.input.down ? 'CROUCH' : 'IDLE') : 'JUMP';

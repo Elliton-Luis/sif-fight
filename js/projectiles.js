@@ -120,6 +120,10 @@ window.StickFight = window.StickFight || {};
         }
 
         if (!pr.alive || pr.life >= pr.maxLife || pr.x < -60 || pr.x > stageWidth + 60) {
+          // Magic projectile missed completely -> reset owner's Black Flash streak
+          if (pr.alive) {
+            pr.owner.blackFlashBonus = 0;
+          }
           this.list.splice(i, 1);
         }
       }
