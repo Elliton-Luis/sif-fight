@@ -680,8 +680,8 @@ window.StickFight = window.StickFight || {};
       if (m.isMagic && !this.magicSpawned && this.stateFrame >= m.startup) {
         this.magicSpawned = true;
         projectiles.spawn(this, m.magicType, hasActiveDomain);
-        if (m.magicType === 'fire') SF.Sound.castFire();
-        else SF.Sound.castEnergy();
+        if (m.magicType === 'blueOrb') SF.Sound.castEnergy();
+        else SF.Sound.whiff(true);
       }
 
       if (m.hits) {
