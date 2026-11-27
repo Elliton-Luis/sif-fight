@@ -45,7 +45,7 @@ window.StickFight = window.StickFight || {};
         hitLevel: 'mid',
         isMagic: true,
         sureHit,
-        colorMain: isBlue ? '#2563eb' : (owner.id === 'p1' ? '#38bdf8' : '#f43f5e'),
+        colorMain: isBlue ? '#2563eb' : '#09090b',
         colorCore: isBlue ? '#bfdbfe' : '#ffffff',
         life: 0,
         maxLife: isBlue ? 120 : 95,
@@ -124,8 +124,8 @@ window.StickFight = window.StickFight || {};
             y: pr.y + (Math.random() - 0.5) * 24,
             vx: -pr.vx * 0.15,
             vy: (Math.random() - 0.5) * 1.4,
-            size: 3,
-            color: pr.colorMain,
+            size: 3.2,
+            color: Math.random() < 0.5 ? '#ffffff' : '#09090b',
             life: 0,
             maxLife: 8,
             gravity: 0,
@@ -211,23 +211,20 @@ window.StickFight = window.StickFight || {};
       const angle = Math.atan2(pr.vy, pr.vx);
       ctx.rotate(angle);
 
-      // Outer glowing crescent scythe blade
-      ctx.shadowColor = pr.colorMain;
-      ctx.shadowBlur = 18;
-      ctx.fillStyle = pr.colorMain;
-      ctx.beginPath();
-      ctx.arc(-6, 0, 32, -Math.PI * 0.44, Math.PI * 0.44, false);
-      ctx.arc(-18, 0, 34, Math.PI * 0.36, -Math.PI * 0.36, true);
-      ctx.closePath();
-      ctx.fill();
+      // Pitch-black scythe crescent with crisp white outline (Subuxa's signature cut!)
+      ctx.shadowColor = '#ffffff';
+      ctx.shadowBlur = 10;
+      ctx.fillStyle = '#09090b';
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 3;
+      ctx.lineJoin = 'round';
 
-      // Razor-bright inner edge
-      ctx.fillStyle = pr.colorCore;
       ctx.beginPath();
-      ctx.arc(-4, 0, 29, -Math.PI * 0.38, Math.PI * 0.38, false);
-      ctx.arc(-11, 0, 30, Math.PI * 0.32, -Math.PI * 0.32, true);
+      ctx.arc(-6, 0, 34, -Math.PI * 0.45, Math.PI * 0.45, false);
+      ctx.arc(-19, 0, 36, Math.PI * 0.36, -Math.PI * 0.36, true);
       ctx.closePath();
       ctx.fill();
+      ctx.stroke();
 
       ctx.restore();
     }

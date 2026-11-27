@@ -35,6 +35,7 @@ window.StickFight = window.StickFight || {};
       this.id = config.id;
       this.name = config.name;
       this.domainName = config.domainName || 'EXPANSÃO DE DOMÍNIO';
+      this.signatureSpell = config.signatureSpell || 'castBlueOrb';
       this.color = config.color;
       this.accent = config.accent;
       this.spawnX = config.x;
@@ -108,8 +109,7 @@ window.StickFight = window.StickFight || {};
         kick: false,
         special: false,
         dash: false,
-        magicEnergy: false,
-        magicFire: false,
+        magic: false,
         domainShield: false,
         domainExpand: false,
         useReserve: false,
@@ -122,8 +122,7 @@ window.StickFight = window.StickFight || {};
         special: 0,
         dash: 0,
         jump: 0,
-        magicEnergy: 0,
-        magicFire: 0,
+        magic: 0,
         domainExpand: 0,
         useReserve: 0,
         heal: 0,
@@ -148,8 +147,7 @@ window.StickFight = window.StickFight || {};
       if (this.input.special && !this.prevInput.special) this.buffer.special = BUFFER_WINDOW;
       if (this.input.dash && !this.prevInput.dash) this.buffer.dash = BUFFER_WINDOW;
       if (this.input.up && !this.prevInput.up) this.buffer.jump = BUFFER_WINDOW;
-      if (this.input.magicEnergy && !this.prevInput.magicEnergy) this.buffer.magicEnergy = BUFFER_WINDOW;
-      if (this.input.magicFire && !this.prevInput.magicFire) this.buffer.magicFire = BUFFER_WINDOW;
+      if (this.input.magic && !this.prevInput.magic) this.buffer.magic = BUFFER_WINDOW;
       if (this.input.domainExpand && !this.prevInput.domainExpand) this.buffer.domainExpand = BUFFER_WINDOW;
       if (this.input.useReserve && !this.prevInput.useReserve) this.buffer.useReserve = BUFFER_WINDOW;
       if (this.input.heal && !this.prevInput.heal) this.buffer.heal = BUFFER_WINDOW;
@@ -618,14 +616,10 @@ window.StickFight = window.StickFight || {};
 
     tryBufferedAttack(fx) {
       if (this.grounded) {
-        // Basic Magic: Energy & Fire (cannot be spammed — cost + cooldown)
-        if (this.buffer.magicFire > 0) {
-          this.buffer.magicFire = 0;
-          return this.startMove('castFire', fx);
-        }
-        if (this.buffer.magicEnergy > 0) {
-          this.buffer.magicEnergy = 0;
-          return this.startMove('castEnergy', fx);
+        // Character's exclusive signature spell (Gogo: Bola Azul | Subuxa: Corte Foice)
+        if (this.buffer.magic > 0) {
+          this.buffer.magic = 0;
+          return this.startMove(this.signatureSpell, fx);
         }
 
         if (this.buffer.special > 0) {

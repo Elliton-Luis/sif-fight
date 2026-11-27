@@ -68,8 +68,9 @@ window.StickFight = window.StickFight || {};
 
   const p1 = new SF.Fighter({
     id: 'p1',
-    name: 'KENJI',
-    domainName: 'SANTUÁRIO DO VAZIO AZUL',
+    name: 'GOGO',
+    domainName: 'VAZIO INFINITO',
+    signatureSpell: 'castBlueOrb',
     color: '#e2f1ff',
     accent: '#38bdf8',
     x: 340,
@@ -81,8 +82,9 @@ window.StickFight = window.StickFight || {};
 
   const p2 = new SF.Fighter({
     id: 'p2',
-    name: 'RYUJI',
-    domainName: 'FORNALHA CARMESIM',
+    name: 'SUBUXA',
+    domainName: 'SANTUÁRIO MALEVOLENTE',
+    signatureSpell: 'castScythe',
     color: '#ffe4e8',
     accent: '#fb7185',
     x: CANVAS_W - 340,
@@ -145,9 +147,9 @@ window.StickFight = window.StickFight || {};
     btn.addEventListener('click', () => {
       mode = btn.dataset.mode;
       ui.modeButtons.forEach((b) => b.classList.toggle('active', b === btn));
-      if (mode === 'cpu') ui.p2Name.textContent = 'CPU — RYUJI';
-      else if (mode === 'training') ui.p2Name.textContent = 'BONECO DE TREINO';
-      else ui.p2Name.textContent = 'P2 — RYUJI';
+      if (mode === 'cpu') ui.p2Name.textContent = 'CPU — SUBUXA';
+      else if (mode === 'training') ui.p2Name.textContent = 'SUBUXA (TREINO)';
+      else ui.p2Name.textContent = 'P2 — SUBUXA';
       startMatch();
     });
   });
@@ -203,7 +205,7 @@ window.StickFight = window.StickFight || {};
     p2Dots.forEach((d, i) => d.classList.toggle('won', i < p2.roundsWon));
   }
 
-  // P1: Left side of keyboard (WASD + F/G/H + R/T/C/V/Q/X + Left Shift)
+  // P1 (GOGO): Left side of keyboard (WASD + F/G/H + R/C/V/Q/X + Left Shift)
   function readP1Input() {
     return {
       left: Boolean(keys.KeyA),
@@ -214,8 +216,7 @@ window.StickFight = window.StickFight || {};
       kick: Boolean(keys.KeyG),
       special: Boolean(keys.KeyH),
       dash: Boolean(keys.ShiftLeft),
-      magicEnergy: Boolean(keys.KeyR),
-      magicFire: Boolean(keys.KeyT),
+      magic: Boolean(keys.KeyR || keys.KeyT),
       domainShield: Boolean(keys.KeyC),
       domainExpand: Boolean(keys.KeyV),
       useReserve: Boolean(keys.KeyQ),
@@ -223,7 +224,7 @@ window.StickFight = window.StickFight || {};
     };
   }
 
-  // P2: Right side of keyboard (Arrow keys + Numpad ONLY — super comfortable for 2P!)
+  // P2 (SUBUXA): Right side of keyboard (Arrow keys + Numpad ONLY)
   function readP2Input() {
     return {
       left: Boolean(keys.ArrowLeft),
@@ -234,8 +235,7 @@ window.StickFight = window.StickFight || {};
       kick: Boolean(keys.Numpad2),
       special: Boolean(keys.Numpad3),
       dash: Boolean(keys.Numpad0),
-      magicEnergy: Boolean(keys.Numpad4),
-      magicFire: Boolean(keys.Numpad5),
+      magic: Boolean(keys.Numpad4 || keys.Numpad5),
       domainShield: Boolean(keys.Numpad6),
       domainExpand: Boolean(keys.NumpadAdd || keys.Numpad9 || keys.NumpadEnter),
       useReserve: Boolean(keys.Numpad7),

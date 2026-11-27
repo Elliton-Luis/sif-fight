@@ -24,8 +24,7 @@ window.StickFight = window.StickFight || {};
         kick: false,
         special: false,
         dash: false,
-        magicEnergy: false,
-        magicFire: false,
+        magic: false,
         domainShield: false,
         domainExpand: false,
         useReserve: false,
@@ -136,16 +135,10 @@ window.StickFight = window.StickFight || {};
           else this.intent = 'idle';
           break;
 
-        case 'castEnergy':
-          out.magicEnergy = true;
+        case 'castMagic':
+          out.magic = true;
           this.intent = 'idle';
-          this.decisionTimer = 22;
-          break;
-
-        case 'castFire':
-          out.magicFire = true;
-          this.intent = 'idle';
-          this.decisionTimer = 26;
+          this.decisionTimer = 24;
           break;
 
         case 'attackPunch':
@@ -223,8 +216,8 @@ window.StickFight = window.StickFight || {};
 
       if (dist > 220) {
         const r = Math.random();
-        if (me.magicCooldown <= 0 && me.energy >= 35 && r < 0.24) {
-          this.intent = Math.random() < 0.5 ? 'castFire' : 'castEnergy';
+        if (!me.techniqueBurnout && me.magicCooldown <= 0 && me.energy >= 35 && r < 0.24) {
+          this.intent = 'castMagic';
           this.decisionTimer = 16;
         } else if (r < 0.68) {
           this.intent = 'approach';

@@ -396,8 +396,8 @@ window.StickFight = window.StickFight || {};
       cancelOnHit: [],
     },
 
-    // ================= MAGIAS (CORTE FOICE & BOLA AZUL) =================
-    castEnergy: {
+    // ================= MAGIAS EXCLUSIVAS =================
+    castScythe: {
       name: 'CORTE FOICE',
       startup: 8,
       active: 4,
@@ -411,7 +411,7 @@ window.StickFight = window.StickFight || {};
       cancelOnHit: [],
     },
 
-    castFire: {
+    castBlueOrb: {
       name: 'BOLA AZUL',
       startup: 11,
       active: 4,
