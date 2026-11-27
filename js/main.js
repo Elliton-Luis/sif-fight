@@ -15,6 +15,7 @@ window.StickFight = window.StickFight || {};
   const ui = {
     p1Hp: document.getElementById('p1-hp'),
     p1HpDrain: document.getElementById('p1-hp-drain'),
+    p1HpText: document.getElementById('p1-hp-text'),
     p1Energy: document.getElementById('p1-energy'),
     p1EnergyText: document.getElementById('p1-energy-text'),
     p1Reserve: document.getElementById('p1-reserve'),
@@ -26,6 +27,7 @@ window.StickFight = window.StickFight || {};
     p2Name: document.getElementById('p2-name'),
     p2Hp: document.getElementById('p2-hp'),
     p2HpDrain: document.getElementById('p2-hp-drain'),
+    p2HpText: document.getElementById('p2-hp-text'),
     p2Energy: document.getElementById('p2-energy'),
     p2EnergyText: document.getElementById('p2-energy-text'),
     p2Reserve: document.getElementById('p2-reserve'),
@@ -38,6 +40,7 @@ window.StickFight = window.StickFight || {};
     roundLabel: document.getElementById('round-label'),
     banner: document.getElementById('banner'),
 
+    cheatInfEnergy: document.getElementById('cheat-inf-energy'),
     btnHitboxes: document.getElementById('btn-hitboxes'),
     btnSound: document.getElementById('btn-sound'),
     btnReset: document.getElementById('btn-reset'),
@@ -445,8 +448,23 @@ window.StickFight = window.StickFight || {};
     const p1HasDomain = Boolean(activeDomain && activeDomain.owner === p1);
     const p2HasDomain = Boolean(activeDomain && activeDomain.owner === p2);
 
+    // Cheat: Infinite Energy (for testing spells, domains & expansions)
+    if (ui.cheatInfEnergy && ui.cheatInfEnergy.checked) {
+      p1.energy = p1.maxEnergy;
+      p1.reserveEnergy = p1.maxReserve;
+      p2.energy = p2.maxEnergy;
+      p2.reserveEnergy = p2.maxReserve;
+    }
+
     p1.update(p2, fx, projectiles, allowControl, p1HasDomain);
     p2.update(p1, fx, projectiles, allowControl, p2HasDomain);
+
+    if (ui.cheatInfEnergy && ui.cheatInfEnergy.checked) {
+      p1.energy = p1.maxEnergy;
+      p1.reserveEnergy = p1.maxReserve;
+      p2.energy = p2.maxEnergy;
+      p2.reserveEnergy = p2.maxReserve;
+    }
 
     // Check Domain Expansion activation
     if (p1.wantsDomainExpansion) activateDomain(p1);
@@ -500,6 +518,7 @@ window.StickFight = window.StickFight || {};
 
     ui.p1Hp.style.width = `${p1Pct}%`;
     ui.p1HpDrain.style.width = `${p1Pct}%`;
+    ui.p1HpText.textContent = `${Math.ceil(p1.hp)} / ${p1.maxHp} HP`;
     ui.p1Energy.style.width = `${(p1.energy / p1.maxEnergy) * 100}%`;
     ui.p1Energy.classList.toggle('ready', p1.energy >= 85);
     ui.p1Energy.classList.toggle('danger', p1.energy <= 15);
@@ -511,6 +530,7 @@ window.StickFight = window.StickFight || {};
 
     ui.p2Hp.style.width = `${p2Pct}%`;
     ui.p2HpDrain.style.width = `${p2Pct}%`;
+    ui.p2HpText.textContent = `${Math.ceil(p2.hp)} / ${p2.maxHp} HP`;
     ui.p2Energy.style.width = `${(p2.energy / p2.maxEnergy) * 100}%`;
     ui.p2Energy.classList.toggle('ready', p2.energy >= 85);
     ui.p2Energy.classList.toggle('danger', p2.energy <= 15);

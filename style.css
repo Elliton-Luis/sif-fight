@@ -134,6 +134,37 @@ body {
   color: var(--p1-color);
 }
 
+.cheat-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.cheat-toggle input[type="checkbox"] {
+  accent-color: #a855f7;
+  width: 14px;
+  height: 14px;
+  cursor: pointer;
+}
+
+.cheat-toggle:has(input:checked) {
+  background: rgba(168, 85, 247, 0.22);
+  border-color: #c084fc;
+  color: #e9d5ff;
+}
+
+.hp-value {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: #f8fafc;
+  background: rgba(10, 12, 20, 0.75);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  padding: 1px 8px;
+  border-radius: 5px;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
+}
+
 .btn-accent {
   background: rgba(245, 158, 11, 0.16);
   border-color: rgba(245, 158, 11, 0.45);

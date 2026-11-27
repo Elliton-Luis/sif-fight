@@ -20,6 +20,10 @@
           <button class="btn mode-btn" data-mode="training">Treino</button>
           <button class="btn mode-btn" data-mode="pvp">2P Local</button>
         </div>
+        <label class="btn cheat-toggle" title="Mantém a Energia (CE) sempre em 100 para testes">
+          <input type="checkbox" id="cheat-inf-energy">
+          <span>Energia Infinita</span>
+        </label>
         <button class="btn" id="btn-hitboxes" title="Mostrar Hitboxes e Frame Data (F1)">Hitboxes [F1]</button>
         <button class="btn" id="btn-sound" title="Ligar/Desligar Som (M)">Som: ON</button>
         <button class="btn btn-accent" id="btn-reset" title="Reiniciar Round (Backspace)">Reiniciar [⌫]</button>
@@ -34,6 +38,7 @@
         <div class="hud-fighter hud-p1">
           <div class="hud-meta">
             <span class="fighter-name p1-color">P1 — KENJI</span>
+            <span class="hp-value" id="p1-hp-text">100 / 100 HP</span>
             <div class="rounds" id="p1-rounds">
               <span class="round-dot"></span>
               <span class="round-dot"></span>
@@ -76,6 +81,7 @@
               <span class="round-dot"></span>
               <span class="round-dot"></span>
             </div>
+            <span class="hp-value" id="p2-hp-text">100 / 100 HP</span>
             <span class="fighter-name p2-color" id="p2-name">CPU — RYUJI</span>
           </div>
           <div class="hp-track hp-track-right">
