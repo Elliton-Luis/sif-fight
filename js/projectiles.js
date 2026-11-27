@@ -33,6 +33,9 @@ window.StickFight = window.StickFight || {};
           vx: owner.facing * 18.5,
           vy: 0,
           radius: 52,
+          priority: 3,
+          resistance: 3,
+          piercesLower: true,
           isUltimate: true,
           damage: 62,
           hitstun: 38,
@@ -44,7 +47,7 @@ window.StickFight = window.StickFight || {};
           heavy: true,
           hitLevel: 'mid',
           isMagic: true,
-          sureHit: true, // Always bypasses normal block!
+          sureHit: true,
           colorMain: '#9333ea',
           colorCore: '#f5d0fe',
           life: 0,
@@ -61,9 +64,12 @@ window.StickFight = window.StickFight || {};
           facing: owner.facing,
           x: startX + owner.facing * 24,
           y: startY - 10,
-          vx: owner.facing * 24.5,
+          vx: owner.facing * 25.0, // Faster than Hollow Purple
           vy: 0,
-          radius: 58,
+          radius: 36, // Narrower impact area than Hollow Purple (52) — requires more precision!
+          priority: 3,
+          resistance: 3,
+          piercesLower: true,
           isUltimate: true,
           damage: 62,
           hitstun: 38,
@@ -85,6 +91,44 @@ window.StickFight = window.StickFight || {};
         return;
       }
 
+      if (type === 'cursedStone') {
+        // Limit to 1 active stone per Todo
+        for (const existing of this.list) {
+          if (existing.owner === owner && existing.type === 'cursedStone') {
+            existing.alive = false;
+          }
+        }
+        this.list.push({
+          owner,
+          type: 'cursedStone',
+          facing: owner.facing,
+          x: startX,
+          y: startY + 8,
+          vx: owner.facing * 9.5,
+          vy: -4.2,
+          radius: 11,
+          priority: 0,
+          resistance: 1,
+          destructible: true,
+          damage: 3,
+          hitstun: 8,
+          blockstun: 4,
+          hitstop: 2,
+          knockbackX: 2.0,
+          knockbackY: 0,
+          heavy: false,
+          hitLevel: 'mid',
+          isMagic: true,
+          sureHit: false,
+          colorMain: '#a78bfa',
+          colorCore: '#f5f3ff',
+          life: 0,
+          maxLife: 240, // Stays on stage up to 4s as Boogie Woogie swap target
+          alive: true,
+        });
+        return;
+      }
+
       if (type === 'redOrb') {
         this.list.push({
           owner,
@@ -95,8 +139,10 @@ window.StickFight = window.StickFight || {};
           vx: owner.facing * 11.8,
           vy: 0,
           radius: 22,
+          priority: 2,
+          resistance: 2,
           pushRadius: 46,
-          damage: 6, // Initial impact; main damage is wall crushing ticks!
+          damage: 6,
           crushDamage: 4,
           crushTick: 0,
           pushingTarget: false,
@@ -125,9 +171,11 @@ window.StickFight = window.StickFight || {};
           facing: owner.facing,
           x: startX + owner.facing * 12,
           y: startY - 4,
-          vx: owner.facing * 25.5, // Blistering fast after slow bow charge!
+          vx: owner.facing * 25.5,
           vy: 0,
           radius: 18,
+          priority: 2,
+          resistance: 2,
           damage: 20,
           hitstun: 26,
           blockstun: 16,
@@ -154,10 +202,14 @@ window.StickFight = window.StickFight || {};
         facing: owner.facing,
         x: startX,
         y: startY,
+        spawnX: startX,
         vx: owner.facing * (isBlue ? 3.4 : 14.8),
         vy: 0,
         radius: isBlue ? 21 : 22,
+        priority: 1,
+        resistance: 1,
         pullRadius: isBlue ? 170 : 0,
+        maxTravel: isBlue ? 540 : 1200, // Blue Orb limited to ~half arena width!
         destructible: isBlue,
         damage: isBlue ? 14 : 11,
         hitstun: isBlue ? 22 : 17,
@@ -198,42 +250,58 @@ window.StickFight = window.StickFight || {};
           continue;
         }
 
-        if (pr.type === 'blueOrb') {
-          if (!pr.sureHit) {
-            pr.vx *= 0.988;
-            if (Math.abs(pr.vx) < 1.1) pr.vx = pr.facing * 1.1;
+        if (pr.type === 'cursedStone') {
+          pr.vy += 0.36;
+          pr.x += pr.vx;
+          pr.y += pr.vy;
+          if (pr.y >= target.groundY - 10) {
+            pr.y = target.groundY - 10;
+            pr.vy = 0;
+            pr.vx *= 0.82;
           }
+          if (pr.x < 72) { pr.x = 72; pr.vx = 0; }
+          if (pr.x > stageWidth - 72) { pr.x = stageWidth - 72; pr.vx = 0; }
+        } else {
+          if (pr.type === 'blueOrb') {
+            if (!pr.sureHit) {
+              pr.vx *= 0.988;
+              if (Math.abs(pr.vx) < 1.1) pr.vx = pr.facing * 1.1;
+            }
+            if (pr.maxTravel && Math.abs(pr.x - pr.spawnX) >= pr.maxTravel) {
+              pr.alive = false;
+            }
 
-          if (target.state !== 'KO' && !target.isDomainShielding()) {
-            const tx = target.x;
-            const ty = target.y - 68;
-            const dx = pr.x - tx;
-            const dy = pr.y - ty;
-            const dist = Math.hypot(dx, dy);
-            if (dist > pr.radius && dist < pr.pullRadius) {
-              const strength = (1 - dist / pr.pullRadius) * 2.8 + 0.8;
-              target.x += (dx / dist) * strength;
-              if (!target.grounded) {
-                target.y += (dy / dist) * (strength * 0.45);
+            if (target.state !== 'KO' && !target.isDomainShielding()) {
+              const tx = target.x;
+              const ty = target.y - 68;
+              const dx = pr.x - tx;
+              const dy = pr.y - ty;
+              const dist = Math.hypot(dx, dy);
+              if (dist > pr.radius && dist < pr.pullRadius) {
+                const strength = (1 - dist / pr.pullRadius) * 2.8 + 0.8;
+                target.x += (dx / dist) * strength;
+                if (!target.grounded) {
+                  target.y += (dy / dist) * (strength * 0.45);
+                }
               }
             }
           }
-        }
 
-        // During Domain Expansion (Sure-Hit), magic spells lock straight onto the opponent!
-        if (pr.sureHit && !pr.isUltimate && target.state !== 'KO') {
-          const tx = target.x;
-          const ty = target.y - 68;
-          const dx = tx - pr.x;
-          const dy = ty - pr.y;
-          const dist = Math.hypot(dx, dy) || 1;
-          const speed = pr.type === 'fireArrow' ? 27 : (pr.type === 'blueOrb' ? 6.5 : 16);
-          pr.vx = (dx / dist) * speed;
-          pr.vy = (dy / dist) * speed;
-        }
+          // During Domain Expansion (Sure-Hit), magic spells lock straight onto the opponent!
+          if (pr.sureHit && !pr.isUltimate && target.state !== 'KO') {
+            const tx = target.x;
+            const ty = target.y - 68;
+            const dx = tx - pr.x;
+            const dy = ty - pr.y;
+            const dist = Math.hypot(dx, dy) || 1;
+            const speed = pr.type === 'fireArrow' ? 27 : (pr.type === 'blueOrb' ? 6.5 : 16);
+            pr.vx = (dx / dist) * speed;
+            pr.vy = (dy / dist) * speed;
+          }
 
-        pr.x += pr.vx;
-        pr.y += pr.vy;
+          pr.x += pr.vx;
+          pr.y += pr.vy;
+        }
 
         // Ambient visual particles
         if (pr.type === 'blueOrb' && pr.life % 2 === 0) {
@@ -331,35 +399,67 @@ window.StickFight = window.StickFight || {};
           }
         }
 
-        if (pr.alive) {
-          const hurt = target.getHurtbox();
-          if (boxesOverlap(pBox, hurt)) {
-            const res = target.receiveHit(pr, pr.owner, fx, pr.sureHit);
-            if (res) {
-              results.hitstop = Math.max(results.hitstop, res.hitstop);
-              results.shake = Math.max(results.shake, res.shake);
+        // Check collision against target (and against owner if Boogie Woogie swapped them into their own projectile!)
+        if (pr.alive && !(pr.type === 'cursedStone' && Math.abs(pr.vx) < 1.5)) {
+          const candidates = pr.friendlyFireEnabled ? [target, pr.owner] : [target];
+          for (const victim of candidates) {
+            if (!pr.alive || victim.state === 'KO') continue;
+            const hurt = victim.getHurtbox();
+            if (boxesOverlap(pBox, hurt)) {
+              const res = victim.receiveHit(pr, pr.owner, fx, pr.sureHit && victim !== pr.owner);
+              if (res) {
+                results.hitstop = Math.max(results.hitstop, res.hitstop);
+                results.shake = Math.max(results.shake, res.shake);
+              }
+              fx.spawnMagicExplosion(pr.x, pr.y, pr.colorMain, pr.colorCore);
+              pr.alive = false;
+              break;
             }
-            fx.spawnMagicExplosion(pr.x, pr.y, pr.colorMain, pr.colorCore);
-            pr.alive = false;
           }
         }
 
+        // Centralized projectile-vs-projectile priority collision (processed once per pair per frame)
         if (pr.alive) {
           for (let j = i - 1; j >= 0; j--) {
             const other = this.list[j];
             if (!other.alive || other.owner === pr.owner) continue;
             const dist = Math.hypot(pr.x - other.x, pr.y - other.y);
             if (dist < pr.radius + other.radius) {
-              fx.spawnMagicExplosion((pr.x + other.x) * 0.5, (pr.y + other.y) * 0.5, '#fde047', '#ffffff');
-              SF.Sound.block();
-              // Ultimates obliterate normal projectiles and keep going!
-              if (pr.isUltimate && !other.isUltimate) {
-                other.alive = false;
-              } else if (other.isUltimate && !pr.isUltimate) {
+              const cx = (pr.x + other.x) * 0.5;
+              const cy = (pr.y + other.y) * 0.5;
+              const pA = pr.priority !== undefined ? pr.priority : 1;
+              const pB = other.priority !== undefined ? other.priority : 1;
+
+              if (pA === pB) {
+                // Equal priority (including Ultimate vs Ultimate!) neutralize each other cleanly
+                const big = pr.isUltimate || other.isUltimate;
+                fx.spawnMagicExplosion(cx, cy, big ? '#f43f5e' : '#fde047', '#ffffff');
+                if (big) {
+                  fx.spawnText(cx, cy - 42, 'ANULAÇÃO!', '#fde047');
+                  SF.Sound.ultimate();
+                  results.hitstop = Math.max(results.hitstop, 14);
+                  results.shake = Math.max(results.shake, 14);
+                } else {
+                  SF.Sound.block();
+                }
                 pr.alive = false;
+                other.alive = false;
+              } else if (pA > pB) {
+                fx.spawnMagicExplosion(other.x, other.y, other.colorMain, '#ffffff');
+                SF.Sound.block();
+                other.alive = false;
+                if (!pr.piercesLower) {
+                  pr.resistance = (pr.resistance || 1) - 1;
+                  if (pr.resistance <= 0) pr.alive = false;
+                }
               } else {
+                fx.spawnMagicExplosion(pr.x, pr.y, pr.colorMain, '#ffffff');
+                SF.Sound.block();
                 pr.alive = false;
-                other.alive = false;
+                if (!other.piercesLower) {
+                  other.resistance = (other.resistance || 1) - 1;
+                  if (other.resistance <= 0) other.alive = false;
+                }
               }
               break;
             }
@@ -517,8 +617,34 @@ window.StickFight = window.StickFight || {};
           this.drawHollowPurple(ctx, pr);
         } else if (pr.type === 'worldSlash') {
           this.drawWorldSlash(ctx, pr);
+        } else if (pr.type === 'cursedStone') {
+          this.drawCursedStone(ctx, pr);
         }
       }
+    }
+
+    getActiveStone(owner) {
+      return this.list.find((p) => p.alive && p.owner === owner && p.type === 'cursedStone') || null;
+    }
+
+    enableFriendlyFire() {
+      for (const pr of this.list) {
+        if (pr.alive && pr.type !== 'cursedStone') pr.friendlyFireEnabled = true;
+      }
+    }
+
+    drawCursedStone(ctx, pr) {
+      ctx.save();
+      ctx.fillStyle = '#4c1d95';
+      ctx.strokeStyle = '#c4b5fd';
+      ctx.lineWidth = 2;
+      ctx.shadowColor = '#a78bfa';
+      ctx.shadowBlur = 10;
+      ctx.beginPath();
+      ctx.arc(pr.x, pr.y, pr.radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
     }
 
     drawHollowPurple(ctx, pr) {

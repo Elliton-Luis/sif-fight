@@ -2,8 +2,6 @@ window.StickFight = window.StickFight || {};
 
 (function (SF) {
   const GRAVITY = 0.82;
-  const WALK_FWD_SPEED = 5.4;
-  const WALK_BACK_SPEED = 4.2;
   const AIR_DRIFT_ACCEL = 0.48;
   const MAX_AIR_SPEED = 6.2;
   const JUMP_VELOCITY = -15.8;
@@ -13,33 +11,30 @@ window.StickFight = window.StickFight || {};
   const DASH_COST = 34;
   const BUFFER_WINDOW = 7;
 
-  // Jujutsu / Cursed Energy tuning
-  const ENERGY_SURVIVAL_REGEN = 0.095; // ~5.7 energy/sec just by surviving
-  const ENERGY_DOMAIN_REGEN = 0.24;    // Faster CE regen inside your own Domain Expansion so you can cast sure-hit spells
-  const DOMAIN_SHIELD_DRAIN = 0.26;    // Moderate drain (~15.6/sec) for Simple Domain
-  const DOMAIN_SHIELD_HIT_COST = 8;    // Energy consumed when nullifying a sure-hit / ranged spell
-  const SIMPLE_DOMAIN_RADIUS = 115;    // Visual & functional radius of Simple Domain
-  const DOMAIN_EXPANSION_REQ = 85;     // Minimum CE required to expand domain
-  const DOMAIN_EXPANSION_COST = 80;    // Leaves 5 CE at minimum (high risk of exhaustion!)
-  const MAX_SAFE_DOMAINS = 2;          // Using more than 2 domains causes Brain Burnout!
-  const BURNOUT_DAMAGE = 18;           // Self-damage on 3rd+ domain overload
-  const HEAL_ENERGY_COST = 20;         // Reverse Cursed Technique (Cura) CE cost
-  const HEAL_HP_AMOUNT = 16;           // HP restored per Cura
-  const HEAL_COOLDOWN = 48;            // Cooldown frames for Cura
-  const RESERVE_CHUNK = 25;            // Amount pulled per Reserve Energy activation
-  const KOKUSEN_BASE_CHANCE = 0.08;    // 8% base chance; increases continuously while untouched!
-  const KOKUSEN_MAX_CHANCE = 0.65;     // Cap at 65%
+  // Combat & Jujutsu constants (preserving existing balanced values)
+  const ENERGY_SURVIVAL_REGEN = 0.095; // ~5.7 CE/s
+  const ENERGY_DOMAIN_REGEN = 0.24;    // Boosted CE/s inside uncontested own Domain
+  const DOMAIN_SHIELD_DRAIN = 0.26;    // ~15.6 CE/s
+  const DOMAIN_SHIELD_HIT_COST = 8;
+  const DOMAIN_SHIELD_ULT_COST = 55;
+  const SIMPLE_DOMAIN_RADIUS = 115;
+  const DOMAIN_EXPANSION_REQ = 85;
+  const DOMAIN_EXPANSION_COST = 80;
+  const MAX_SAFE_DOMAINS = 2;
+  const BURNOUT_DAMAGE = 18;
+  const HEAL_ENERGY_COST = 20;
+  const HEAL_HP_AMOUNT = 16;
+  const HEAL_COOLDOWN = 48;
+  const RESERVE_CHUNK = 25;
+  const REVERSA_HEAL_DELAY = 8;        // 8 frames hold window before Heal activates
+  const PARRY_WINDOW = 4;              // 4 frames directional guard precision window
+  const PARRY_COOLDOWN = 22;           // Prevents parry spam
+  const REINFORCE_COST = 5;            // 5 CE for +25% physical damage
+  const BOOGIE_MAX_RANGE = 550;        // Half arena width
 
   class Fighter {
     constructor(config) {
-      this.id = config.id;
-      this.name = config.name;
-      this.domainName = config.domainName || 'EXPANSÃO DE DOMÍNIO';
-      this.signatureSpell = config.signatureSpell || 'castBlueOrb';
-      this.secondarySpell = config.secondarySpell || 'castRedOrb';
-      this.ultimateSpell = config.ultimateSpell || 'castHollowPurple';
-      this.color = config.color;
-      this.accent = config.accent;
+      this.id = config.id; // 'p1' or 'p2'
       this.spawnX = config.x;
       this.groundY = config.groundY;
       this.stageLeft = config.stageLeft;
@@ -52,7 +47,18 @@ window.StickFight = window.StickFight || {};
       this.roundsWon = 0;
 
       this.ribbon = [];
+      this.setCharacter(config.charId || (config.id === 'p1' ? 'gogo' : 'subuxa'), Boolean(config.useAltPalette));
       this.reset(config.facing);
+    }
+
+    setCharacter(charId, useAltPalette = false) {
+      const def = SF.Characters.getCharacter(charId);
+      this.charId = def.id;
+      this.charDef = def;
+      this.name = def.name;
+      this.color = useAltPalette ? def.altColor : def.color;
+      this.accent = useAltPalette ? def.altAccent : def.accent;
+      this.domainName = def.domain ? def.domain.name : '';
     }
 
     reset(facing) {
@@ -70,20 +76,35 @@ window.StickFight = window.StickFight || {};
       this.exhausted = false;
       this.magicCooldown = 0;
       this.healCooldown = 0;
-      this.shieldBreakStun = 0;
       this.domainsUsed = 0;
       this.techniqueBurnout = false;
       this.ultimateUsed = false;
       this.simpleDomainActive = false;
       this.pinnedByRed = false;
-      this.blackFlashBonus = 0; // Grows continuously while not taking a hit!
+      this.inOwnDomain = false;
+
+      // Status effects
+      this.soulDebuffFrames = 0;   // Itadori's Soul Strike (-50% heal efficiency)
+      this.captureImmunity = 0;    // Anti-infinite Megumi Toad capture cooldown
+      this.delayedImpacts = [];    // Itadori's Divergent Fist delayed 2nd hit
+
+      // Black Flash state
+      this.blackFlashBonus = 0;
+
+      // Reversa & Domain edge-intent locks (prevents accidental triggers)
+      this.reversaHoldFrames = 0;
+      this.reversaConsumed = false;
+      this.domainConsumedForExpansion = false;
+
+      // Parry tracking
+      this.parryWindowFrames = 0;
+      this.parryCooldownFrames = 0;
 
       this.state = 'IDLE';
       this.stateFrame = 0;
-
-      // Combat
       this.currentMove = null;
       this.moveName = null;
+      this.moveReinforced = false;
       this.moveHasHit = false;
       this.moveWasBlocked = false;
       this.magicSpawned = false;
@@ -100,40 +121,24 @@ window.StickFight = window.StickFight || {};
       this.dashDir = 1;
       this.walkCycle = 0;
       this.idleTime = 0;
-
-      // Pending domain expansion request (consumed by main.js)
       this.wantsDomainExpansion = false;
 
-      this.input = {
-        left: false,
-        right: false,
-        up: false,
-        down: false,
-        punch: false,
-        kick: false,
-        special: false,
-        dash: false,
-        magic: false,
-        magic2: false,
-        ultimate: false,
-        domainShield: false,
-        domainExpand: false,
-        useReserve: false,
-        heal: false,
-      };
-      this.prevInput = Object.assign({}, this.input);
+      this.input = SF.Input.createEmptyInput();
+      this.prevInput = SF.Input.createEmptyInput();
       this.buffer = {
         punch: 0,
         kick: 0,
         special: 0,
+        technique: 0,
+        domain: 0,
+        reserve: 0,
         dash: 0,
         jump: 0,
-        magic: 0,
-        magic2: 0,
-        ultimate: 0,
-        domainExpand: 0,
-        useReserve: 0,
-        heal: 0,
+      };
+      this.pressAge = {
+        punch: 99,
+        kick: 99,
+        technique: 99,
       };
 
       this.pose = SF.Poses.clonePose(SF.Poses.LIBRARY.idle);
@@ -150,31 +155,108 @@ window.StickFight = window.StickFight || {};
       this.prevInput = Object.assign({}, this.input);
       Object.assign(this.input, nextInput);
 
-      if (this.input.punch && !this.prevInput.punch) this.buffer.punch = BUFFER_WINDOW;
-      if (this.input.kick && !this.prevInput.kick) this.buffer.kick = BUFFER_WINDOW;
+      // Edge-triggered buffers
+      if (this.input.punch && !this.prevInput.punch) { this.buffer.punch = BUFFER_WINDOW; this.pressAge.punch = 0; }
+      if (this.input.kick && !this.prevInput.kick) { this.buffer.kick = BUFFER_WINDOW; this.pressAge.kick = 0; }
       if (this.input.special && !this.prevInput.special) this.buffer.special = BUFFER_WINDOW;
+      if (this.input.technique && !this.prevInput.technique) { this.buffer.technique = BUFFER_WINDOW; this.pressAge.technique = 0; }
+      if (this.input.domain && !this.prevInput.domain) {
+        this.buffer.domain = BUFFER_WINDOW;
+        this.domainConsumedForExpansion = false;
+      }
+      if (this.input.reserve && !this.prevInput.reserve) this.buffer.reserve = BUFFER_WINDOW;
       if (this.input.dash && !this.prevInput.dash) this.buffer.dash = BUFFER_WINDOW;
       if (this.input.up && !this.prevInput.up) this.buffer.jump = BUFFER_WINDOW;
-      if (this.input.magic && !this.prevInput.magic) this.buffer.magic = BUFFER_WINDOW;
-      if (this.input.magic2 && !this.prevInput.magic2) this.buffer.magic2 = BUFFER_WINDOW;
-      if (this.input.ultimate && !this.prevInput.ultimate) this.buffer.ultimate = BUFFER_WINDOW;
-      if (this.input.domainExpand && !this.prevInput.domainExpand) this.buffer.domainExpand = BUFFER_WINDOW;
-      if (this.input.useReserve && !this.prevInput.useReserve) this.buffer.useReserve = BUFFER_WINDOW;
-      if (this.input.heal && !this.prevInput.heal) this.buffer.heal = BUFFER_WINDOW;
+
+      // Reset Reversa hold tracking on release
+      if (!this.input.reversa) {
+        this.reversaHoldFrames = 0;
+        this.reversaConsumed = false;
+      }
+
+      // Directional Parry window: triggered on the exact edge of pressing Back
+      const holdingBackNow = this.isHoldingBack();
+      const heldBackPrev = (this.facing === 1 && this.prevInput.left) || (this.facing === -1 && this.prevInput.right);
+      if (holdingBackNow && !heldBackPrev && this.parryCooldownFrames <= 0) {
+        this.parryWindowFrames = PARRY_WINDOW;
+        this.parryCooldownFrames = PARRY_COOLDOWN;
+      }
     }
 
     getBlackFlashChance(heavy = false) {
+      const bf = this.charDef.blackFlash;
       const heavyBoost = heavy ? 0.05 : 0;
-      return Math.min(KOKUSEN_MAX_CHANCE, KOKUSEN_BASE_CHANCE + this.blackFlashBonus + heavyBoost);
+      return Math.min(bf.max, bf.base + this.blackFlashBonus + heavyBoost);
+    }
+
+    getComboMultiplier() {
+      if (this.comboDone <= 1) return 1.0;
+      return Math.min(1.85, 1 + (this.comboDone - 1) * 0.14);
+    }
+
+    isHoldingForward() {
+      return (this.facing === 1 && this.input.right) || (this.facing === -1 && this.input.left);
+    }
+
+    isHoldingBack() {
+      return (this.facing === 1 && this.input.left) || (this.facing === -1 && this.input.right);
+    }
+
+    canAct() {
+      return (
+        this.state === 'IDLE' ||
+        this.state === 'WALK' ||
+        this.state === 'CROUCH' ||
+        this.state === 'JUMP'
+      );
+    }
+
+    canAutoFace() {
+      return this.grounded && (this.state === 'IDLE' || this.state === 'WALK' || this.state === 'CROUCH');
+    }
+
+    isDomainShielding() {
+      return this.simpleDomainActive && this.energy > 0 && this.state !== 'KO';
+    }
+
+    isBlocking(hitLevel, sureHit = false) {
+      if (sureHit || hitLevel === 'throw') return false;
+      if (!this.grounded) return false;
+      if (this.state === 'BLOCK' || this.state === 'CROUCH_BLOCK') {
+        if (hitLevel === 'low' && this.state !== 'CROUCH_BLOCK') return false;
+        if (hitLevel === 'overhead' && this.state !== 'BLOCK') return false;
+        return true;
+      }
+      if (!this.canAct()) return false;
+      if (!this.isHoldingBack()) return false;
+
+      if (hitLevel === 'low') return this.input.down;
+      if (hitLevel === 'overhead') return !this.input.down;
+      return true;
+    }
+
+    triggerReserveEnergy(fx) {
+      if (this.reserveEnergy <= 0 || this.energy >= this.maxEnergy || this.state === 'KO') return false;
+      const needed = this.maxEnergy - this.energy;
+      const transfer = Math.min(RESERVE_CHUNK, this.reserveEnergy, needed);
+      if (transfer <= 0) return false;
+
+      this.reserveEnergy -= transfer;
+      this.energy = Math.min(this.maxEnergy, this.energy + transfer);
+      SF.Sound.castEnergy();
+      fx.spawnMagicExplosion(this.x, this.y - 68, '#eab308', '#fef08a');
+      fx.spawnText(this.x, this.y - 138, `+${Math.round(transfer)} RESERVA!`, '#fde047');
+      return true;
     }
 
     triggerHeal(fx) {
+      if (!this.charDef.capabilities.reversa) return false;
       if (this.healCooldown > 0 || this.state === 'KO') return false;
+      if (this.hp >= this.maxHp && !this.techniqueBurnout) return false;
       if (this.energy < HEAL_ENERGY_COST) {
         fx.spawnText(this.x, this.y - 134, `SEM CE (${HEAL_ENERGY_COST})`, '#4ade80');
         return false;
       }
-      if (this.hp >= this.maxHp && !this.techniqueBurnout) return false;
 
       this.energy = Math.max(0, this.energy - HEAL_ENERGY_COST);
       this.healCooldown = HEAL_COOLDOWN;
@@ -184,8 +266,9 @@ window.StickFight = window.StickFight || {};
         return true;
       }
 
+      const healMult = this.soulDebuffFrames > 0 ? 0.5 : 1.0;
       const oldHp = this.hp;
-      this.hp = Math.min(this.maxHp, this.hp + HEAL_HP_AMOUNT);
+      this.hp = Math.min(this.maxHp, this.hp + HEAL_HP_AMOUNT * healMult);
       const healed = Math.round(this.hp - oldHp);
 
       SF.Sound.heal();
@@ -196,7 +279,8 @@ window.StickFight = window.StickFight || {};
         this.domainsUsed = 0;
         fx.spawnText(this.x, this.y - 142, 'TÉCNICA CURADA!', '#4ade80');
       } else {
-        fx.spawnText(this.x, this.y - 138, `+${healed} CURA`, '#4ade80');
+        const tag = this.soulDebuffFrames > 0 ? `+${healed} CURA (-50%)` : `+${healed} CURA`;
+        fx.spawnText(this.x, this.y - 138, tag, '#4ade80');
       }
       return true;
     }
@@ -224,24 +308,11 @@ window.StickFight = window.StickFight || {};
       }
     }
 
-    triggerReserveEnergy(fx) {
-      if (this.reserveEnergy <= 0 || this.energy >= this.maxEnergy || this.state === 'KO') return false;
-      const needed = this.maxEnergy - this.energy;
-      const transfer = Math.min(RESERVE_CHUNK, this.reserveEnergy, needed);
-      if (transfer <= 0) return false;
-
-      this.reserveEnergy -= transfer;
-      this.energy = Math.min(this.maxEnergy, this.energy + transfer);
-      SF.Sound.castEnergy();
-      fx.spawnMagicExplosion(this.x, this.y - 68, '#eab308', '#fef08a');
-      fx.spawnText(this.x, this.y - 138, `+${Math.round(transfer)} RESERVA!`, '#fde047');
-      return true;
-    }
-
     triggerExhaustionKO(fx) {
       if (this.state === 'KO') return;
       this.energy = 0;
       this.exhausted = true;
+      this.simpleDomainActive = false;
       this.currentMove = null;
       this.moveName = null;
       this.state = 'KO';
@@ -254,72 +325,33 @@ window.StickFight = window.StickFight || {};
       fx.spawnText(this.x, this.y - 140, 'SEM ENERGIA!', '#f43f5e');
     }
 
-    getComboMultiplier() {
-      // Escalating combo damage: each consecutive hit deals MORE damage!
-      if (this.comboDone <= 1) return 1.0;
-      return Math.min(1.85, 1 + (this.comboDone - 1) * 0.14);
-    }
-
-    isHoldingForward() {
-      return (this.facing === 1 && this.input.right) || (this.facing === -1 && this.input.left);
-    }
-
-    isHoldingBack() {
-      return (this.facing === 1 && this.input.left) || (this.facing === -1 && this.input.right);
-    }
-
-    canAct() {
-      return (
-        this.state === 'IDLE' ||
-        this.state === 'WALK' ||
-        this.state === 'CROUCH' ||
-        this.state === 'JUMP'
-      );
-    }
-
-    canAutoFace() {
-      return (
-        this.grounded &&
-        (this.state === 'IDLE' || this.state === 'WALK' || this.state === 'CROUCH' || this.state === 'DOMAIN_SHIELD')
-      );
-    }
-
-    isDomainShielding() {
-      return this.simpleDomainActive && this.energy > 0 && this.state !== 'KO';
-    }
-
-    isBlocking(hitLevel, sureHit = false) {
-      // Domain Expansion Sure-Hit bypasses normal guard! Only Simple Domain Shield stops it.
-      if (sureHit) return false;
-      if (!this.grounded) return false;
-      if (this.state === 'BLOCK' || this.state === 'CROUCH_BLOCK') {
-        if (hitLevel === 'low' && this.state !== 'CROUCH_BLOCK') return false;
-        if (hitLevel === 'overhead' && this.state !== 'BLOCK') return false;
-        return true;
-      }
-      if (!this.canAct()) return false;
-      if (!this.isHoldingBack()) return false;
-
-      if (hitLevel === 'low') return this.input.down;
-      if (hitLevel === 'overhead') return !this.input.down;
-      return true;
-    }
-
     getMoveTotalFrames(move) {
       if (move.totalFrames) return move.totalFrames;
       return move.startup + move.active + move.recovery;
     }
 
-    startMove(moveKey, fx) {
+    startMove(moveKey, fx, ctx = {}) {
       const move = SF.MOVES[moveKey];
       if (!move) return false;
 
-      if (move.isMagic) {
+      const domains = ctx.domains;
+      const projectiles = ctx.projectiles;
+      const summons = ctx.summons;
+      const opponent = ctx.opponent;
+
+      const isTechMove = Boolean(move.isMagic || move.isCursedMelee || move.isUtility || move.isSummonMove);
+
+      if (isTechMove) {
+        if (this.isDomainShielding()) {
+          fx.spawnText(this.x, this.y - 134, 'SEM TÉCNICA NO DOM. SIMPLES!', '#c084fc');
+          return false;
+        }
         if (this.techniqueBurnout) {
           fx.spawnText(this.x, this.y - 134, 'TÉCNICA QUEIMADA!', '#ef4444');
           return false;
         }
         if (move.isUltimate) {
+          if (!this.charDef.capabilities.ultimate) return false;
           if (this.ultimateUsed) {
             fx.spawnText(this.x, this.y - 134, 'ULTIMATO JÁ USADO!', '#a855f7');
             return false;
@@ -329,21 +361,58 @@ window.StickFight = window.StickFight || {};
             fx.spawnText(this.x, this.y - 134, `PRECISA ${req} CE!`, '#a855f7');
             return false;
           }
-          // 1-shot ultimate: drains energy down to very low (6 CE) — huge risk!
           this.ultimateUsed = true;
           this.energy = Math.min(this.energy, 6);
           this.magicCooldown = move.cooldown;
           fx.spawnText(this.x, this.y - 146, `${move.name}!`, move.magicType === 'hollowPurple' ? '#c084fc' : '#ffffff');
         } else {
-          if (this.magicCooldown > 0 || this.energy < move.energyCost) {
+          // Special pre-checks so unavailable commands never consume energy or cooldown!
+          if (move.utilityType === 'boogieSwapStone') {
+            if (!projectiles || !projectiles.getActiveStone(this)) {
+              fx.spawnText(this.x, this.y - 134, 'SEM PEDRA ATIVA!', '#a78bfa');
+              return false;
+            }
+          }
+          if (move.utilityType === 'boogieSwapEnemy' && opponent) {
+            if (Math.abs(opponent.x - this.x) > BOOGIE_MAX_RANGE) {
+              fx.spawnText(this.x, this.y - 134, 'FORA DE ALCANCE!', '#a78bfa');
+              return false;
+            }
+          }
+          if (move.isSummonMove && summons && domains) {
+            const maxS = domains.getMaxSummons(this);
+            if (move.summonType !== 'rabbits' && summons.countByOwner(this) >= maxS) {
+              fx.spawnText(this.x, this.y - 134, `LIMITE (${maxS}) INVOCAÇÕES!`, '#10b981');
+              return false;
+            }
+          }
+
+          let cost = move.energyCost || 0;
+          if (move.isSummonMove && domains) {
+            cost = Math.round(cost * domains.getSummonCostMultiplier(this));
+          }
+          if (this.magicCooldown > 0 || (cost > 0 && this.energy < cost)) {
             return false;
           }
-          this.energy = Math.max(0, this.energy - move.energyCost);
-          this.magicCooldown = move.cooldown;
-          if (this.energy <= 0) {
+          if (cost > 0) {
+            this.energy = Math.max(0, this.energy - cost);
+          }
+          this.magicCooldown = move.cooldown || 20;
+          if (cost > 0 && this.energy <= 0) {
             this.triggerExhaustionKO(fx);
             return true;
           }
+        }
+      }
+
+      // Optional Cursed Reinforcement (+25% damage on physical move for 5 CE)
+      let reinforced = false;
+      if (ctx.reinforced && !isTechMove && !move.isThrow && !this.techniqueBurnout && this.energy >= REINFORCE_COST) {
+        this.energy = Math.max(0, this.energy - REINFORCE_COST);
+        reinforced = true;
+        if (this.energy <= 0) {
+          this.triggerExhaustionKO(fx);
+          return true;
         }
       }
 
@@ -351,6 +420,7 @@ window.StickFight = window.StickFight || {};
       this.stateFrame = 0;
       this.currentMove = move;
       this.moveName = moveKey;
+      this.moveReinforced = reinforced;
       this.moveHasHit = false;
       this.moveWasBlocked = false;
       this.magicSpawned = false;
@@ -372,7 +442,7 @@ window.StickFight = window.StickFight || {};
         this.vx = this.facing * move.selfLungeX;
       }
 
-      if (!move.isMagic) {
+      if (!move.isMagic && !move.isUtility && !move.isSummonMove) {
         SF.Sound.whiff(Boolean(move.heavy));
       }
       return true;
@@ -396,36 +466,93 @@ window.StickFight = window.StickFight || {};
     startJump(fx) {
       this.grounded = false;
       this.vy = JUMP_VELOCITY;
-      if (this.isHoldingForward()) this.vx = this.facing * WALK_FWD_SPEED;
-      else if (this.isHoldingBack()) this.vx = -this.facing * WALK_BACK_SPEED;
+      const fwdSpd = this.charDef.stats.walkFwd;
+      const backSpd = this.charDef.stats.walkBack;
+      if (this.isHoldingForward()) this.vx = this.facing * fwdSpd;
+      else if (this.isHoldingBack()) this.vx = -this.facing * backSpd;
       this.state = 'JUMP';
       this.stateFrame = 0;
       SF.Sound.jump();
       fx.spawnDust(this.x, this.groundY, 0, 6);
     }
 
-    update(opponent, fx, projectiles, allowControl, hasActiveDomain) {
-      this.inOwnDomain = Boolean(hasActiveDomain);
+    update(opponent, fx, projectiles, summons, domains, allowControl) {
+      const hasActiveDomain = domains.hasActiveDomain(this);
+      const hasUncontestedDomain = domains.hasUncontestedDomain(this);
+      const isClashing = domains.isClashing();
+      this.inOwnDomain = hasActiveDomain;
+
+      // Tick buffers & press ages
       for (const k in this.buffer) {
         if (this.buffer[k] > 0) this.buffer[k]--;
       }
+      this.pressAge.punch = Math.min(99, this.pressAge.punch + 1);
+      this.pressAge.kick = Math.min(99, this.pressAge.kick + 1);
+      this.pressAge.technique = Math.min(99, this.pressAge.technique + 1);
 
       if (this.invulnFrames > 0) this.invulnFrames--;
       if (this.magicCooldown > 0) this.magicCooldown--;
       if (this.healCooldown > 0) this.healCooldown--;
+      if (this.soulDebuffFrames > 0) this.soulDebuffFrames--;
+      if (this.captureImmunity > 0) this.captureImmunity--;
+      if (this.parryWindowFrames > 0) this.parryWindowFrames--;
+      if (this.parryCooldownFrames > 0) this.parryCooldownFrames--;
+
       if (this.comboTimer > 0) {
         this.comboTimer--;
         if (this.comboTimer === 0) this.comboDone = 0;
       }
 
       if (this.state !== 'DASH' && this.stamina < this.maxStamina) {
-        this.stamina = Math.min(this.maxStamina, this.stamina + 0.45);
+        this.stamina = Math.min(this.maxStamina, this.stamina + this.charDef.stats.staminaRegen);
       }
 
-      // Simple Domain can be held while walking/moving/fighting — AND to escape Gogo's Red Orb wall crush!
+      // Process delayed impacts (Itadori's Divergent Fist 2nd hit!)
+      for (let i = this.delayedImpacts.length - 1; i >= 0; i--) {
+        const di = this.delayedImpacts[i];
+        di.timer--;
+        if (di.timer <= 0) {
+          this.delayedImpacts.splice(i, 1);
+          if (di.target && di.target.state !== 'KO') {
+            const res = di.target.receiveHit({
+              damage: di.damage,
+              hitstun: 14,
+              blockstun: 8,
+              hitstop: 5,
+              knockbackX: 5.5,
+              knockbackY: -2.0,
+              heavy: false,
+              hitLevel: 'mid',
+              noBlackFlash: true, // Prevents independent 2nd Black Flash chain!
+              isDelayedFollowup: true,
+            }, this, fx, true);
+            fx.spawnMagicExplosion(di.target.x, di.target.y - 76, '#fb923c', '#38bdf8');
+            fx.spawnText(di.target.x, di.target.y - 134, 'IMPACTO DIVERGENTE!', '#38bdf8');
+            if (res && domains.isClashing()) {
+              domains.onFighterDamaged(di.target, res.damageDealt || 0, fx);
+            }
+          }
+        }
+      }
+
+      // Unified Domain key handling (Section 6):
+      // Forward + Domain edge = Expansion (or Counter-Expansion).
+      // Holding Domain without Forward on press edge = Simple Domain (walking forward later won't expand!).
+      if (allowControl && this.buffer.domain > 0 && this.canAct()) {
+        if (this.isHoldingForward()) {
+          this.buffer.domain = 0;
+          this.domainConsumedForExpansion = true;
+          this.tryRequestDomainExpansion(fx);
+        } else {
+          this.buffer.domain = 0;
+        }
+      }
+
       const canHoldSimpleDomain =
         allowControl &&
-        this.input.domainShield &&
+        this.charDef.capabilities.simpleDomain &&
+        this.input.domain &&
+        !this.domainConsumedForExpansion &&
         !this.techniqueBurnout &&
         this.state !== 'KO' &&
         (this.pinnedByRed || (this.state !== 'HITSTUN' && this.state !== 'KNOCKDOWN')) &&
@@ -440,26 +567,32 @@ window.StickFight = window.StickFight || {};
           this.triggerExhaustionKO(fx);
         }
       } else if (allowControl && this.state !== 'KO') {
-        // Passive Cursed Energy regeneration from survival time (boosted inside own Domain)
-        const regen = hasActiveDomain ? ENERGY_DOMAIN_REGEN : ENERGY_SURVIVAL_REGEN;
+        // Normal CE regen during clash (no double bonus); boosted only during uncontested own domain
+        const regen = (hasUncontestedDomain && !isClashing) ? ENERGY_DOMAIN_REGEN : ENERGY_SURVIVAL_REGEN;
         this.energy = Math.min(this.maxEnergy, this.energy + regen);
       }
 
-      // Black Flash chance rises steadily while untouched!
+      // Black Flash concentration growth while untouched
       if (allowControl && this.state !== 'KO' && this.state !== 'HITSTUN' && this.state !== 'KNOCKDOWN') {
-        this.blackFlashBonus = Math.min(KOKUSEN_MAX_CHANCE - KOKUSEN_BASE_CHANCE, this.blackFlashBonus + 0.00028);
+        const bf = this.charDef.blackFlash;
+        this.blackFlashBonus = Math.min(bf.max - bf.base, this.blackFlashBonus + bf.growth);
       }
 
-      // Allow pulling from Reserve Energy at any alive moment
-      if (allowControl && this.state !== 'KO' && this.buffer.useReserve > 0) {
-        this.buffer.useReserve = 0;
+      // Reserve Energy pull
+      if (allowControl && this.state !== 'KO' && this.buffer.reserve > 0) {
+        this.buffer.reserve = 0;
         this.triggerReserveEnergy(fx);
       }
 
-      // Allow Reverse Cursed Technique (Cura) when able to act (ground or air, even during Technique Burnout!)
-      if (allowControl && this.canAct() && this.buffer.heal > 0) {
-        this.buffer.heal = 0;
-        this.triggerHeal(fx);
+      // Contextual Reversa (Section 5):
+      // Hold Reversa >= 8 frames (without pressing Technique) -> Heal!
+      if (allowControl && this.input.reversa && this.charDef.capabilities.reversa && !this.reversaConsumed) {
+        this.reversaHoldFrames++;
+        if (this.reversaHoldFrames >= REVERSA_HEAL_DELAY && this.canAct() && !this.input.technique) {
+          if (this.triggerHeal(fx)) {
+            this.reversaConsumed = true;
+          }
+        }
       }
 
       this.stateFrame++;
@@ -469,6 +602,9 @@ window.StickFight = window.StickFight || {};
         if (opponent.x > this.x + 4) this.facing = 1;
         else if (opponent.x < this.x - 4) this.facing = -1;
       }
+
+      const speedMult = domains.getSpeedMultiplier(this);
+      const moveCtx = { opponent, projectiles, summons, domains };
 
       switch (this.state) {
         case 'KO':
@@ -487,7 +623,6 @@ window.StickFight = window.StickFight || {};
           break;
 
         case 'HITSTUN':
-          // Allow escaping Gogo's Red Orb wall crush by Dashing!
           if (allowControl && this.pinnedByRed && this.buffer.dash > 0 && this.startDash(fx)) {
             this.buffer.dash = 0;
             this.pinnedByRed = false;
@@ -525,17 +660,17 @@ window.StickFight = window.StickFight || {};
             this.vx *= 0.93;
           }
           if (allowControl && this.dashDir === 1 && this.stateFrame >= 5) {
-            this.tryBufferedAttack(fx);
+            this.tryBufferedAttack(fx, moveCtx);
           }
           break;
 
         case 'ATTACK':
-          this.updateAttack(fx, projectiles, allowControl, hasActiveDomain);
+          this.updateAttack(fx, moveCtx, allowControl, domains.hasSureHit(this));
           break;
 
         default:
           if (allowControl) {
-            this.updateNeutral(fx);
+            this.updateNeutral(fx, moveCtx, speedMult);
           } else {
             this.vx *= 0.78;
             if (this.grounded) this.state = 'IDLE';
@@ -544,8 +679,7 @@ window.StickFight = window.StickFight || {};
       }
 
       if (!this.grounded) {
-        // Brief hang-time while casting magic in mid-air so aerial techniques feel smooth & cinematic!
-        if (this.state === 'ATTACK' && this.currentMove && this.currentMove.isMagic) {
+        if (this.state === 'ATTACK' && this.currentMove && (this.currentMove.isMagic || this.currentMove.isSummonMove)) {
           this.vy = Math.min(this.vy + GRAVITY * 0.22, 2.2);
           this.vx *= 0.9;
         } else {
@@ -586,7 +720,6 @@ window.StickFight = window.StickFight || {};
         }
       }
 
-      // Stage bounds
       if (this.x < this.stageLeft) {
         this.x = this.stageLeft;
         if (this.vx < 0) this.vx = 0;
@@ -598,27 +731,28 @@ window.StickFight = window.StickFight || {};
       this.updatePose(fx);
     }
 
-    updateNeutral(fx) {
-      // Domain Expansion check (works on ground or mid-air!)
-      if (this.buffer.domainExpand > 0) {
-        this.buffer.domainExpand = 0;
-        if (this.techniqueBurnout) {
-          fx.spawnText(this.x, this.y - 134, 'TÉCNICA QUEIMADA!', '#ef4444');
-        } else if (this.domainsUsed >= MAX_SAFE_DOMAINS) {
-          // Using more than 2 domains causes Brain Burnout: takes damage & disables all cursed techniques until healed!
-          this.triggerDomainBurnout(fx);
-          return;
-        } else if (this.energy >= DOMAIN_EXPANSION_REQ) {
-          this.energy = Math.max(0, this.energy - DOMAIN_EXPANSION_COST);
-          this.domainsUsed++;
-          this.wantsDomainExpansion = true;
-          return;
-        } else {
-          fx.spawnText(this.x, this.y - 134, `SEM ENERGIA (${DOMAIN_EXPANSION_REQ})`, '#a855f7');
-        }
+    tryRequestDomainExpansion(fx) {
+      if (!this.charDef.capabilities.expandDomain) return false;
+      if (this.techniqueBurnout) {
+        fx.spawnText(this.x, this.y - 134, 'TÉCNICA QUEIMADA!', '#ef4444');
+        return false;
       }
+      if (this.domainsUsed >= MAX_SAFE_DOMAINS) {
+        this.triggerDomainBurnout(fx);
+        return false;
+      }
+      if (this.energy < DOMAIN_EXPANSION_REQ) {
+        fx.spawnText(this.x, this.y - 134, `SEM ENERGIA (${DOMAIN_EXPANSION_REQ})`, '#a855f7');
+        return false;
+      }
+      this.energy = Math.max(0, this.energy - DOMAIN_EXPANSION_COST);
+      this.domainsUsed++;
+      this.wantsDomainExpansion = true;
+      return true;
+    }
 
-      if (this.tryBufferedAttack(fx)) return;
+    updateNeutral(fx, moveCtx, speedMult) {
+      if (this.tryBufferedAttack(fx, moveCtx)) return;
 
       if (this.grounded) {
         if (this.buffer.dash > 0 && this.startDash(fx)) {
@@ -631,17 +765,20 @@ window.StickFight = window.StickFight || {};
           return;
         }
 
+        const fwdSpd = this.charDef.stats.walkFwd * speedMult;
+        const backSpd = this.charDef.stats.walkBack * speedMult;
+
         if (this.input.down) {
           this.state = 'CROUCH';
           this.vx *= 0.65;
         } else if (this.isHoldingForward()) {
           this.state = 'WALK';
-          this.vx = this.facing * WALK_FWD_SPEED;
-          this.walkCycle += 0.24;
+          this.vx = this.facing * fwdSpd;
+          this.walkCycle += 0.24 * speedMult;
         } else if (this.isHoldingBack()) {
           this.state = 'WALK';
-          this.vx = -this.facing * WALK_BACK_SPEED;
-          this.walkCycle -= 0.19;
+          this.vx = -this.facing * backSpd;
+          this.walkCycle -= 0.19 * speedMult;
         } else {
           this.state = 'IDLE';
           this.vx *= 0.6;
@@ -654,62 +791,158 @@ window.StickFight = window.StickFight || {};
       }
     }
 
-    tryBufferedAttack(fx) {
-      // Character's exclusive Ultimate (1x per round, works on ground, air & inside Domain!)
-      if (this.buffer.ultimate > 0) {
-        this.buffer.ultimate = 0;
-        return this.startMove(this.ultimateSpell, fx);
+    /**
+     * Resolves contextual commands cleanly:
+     * 1. Throw (Punch + Kick within 4-frame chord window)
+     * 2. Cursed Reinforcement (Technique + Punch / Kick within 3-frame chord window)
+     * 3. Character Techniques (Reversa+Tech, Down+Tech, Forward+Tech, Back+Tech, Neutral Tech)
+     * 4. Standard physical moves (Special, Kick, Punch)
+     */
+    tryBufferedAttack(fx, moveCtx) {
+      // 1. Universal Throw (Punch + Kick) — grounded only, consumes both buttons
+      if (this.grounded && this.buffer.punch > 0 && this.buffer.kick > 0 && Math.abs(this.pressAge.punch - this.pressAge.kick) <= 4) {
+        this.buffer.punch = 0;
+        this.buffer.kick = 0;
+        return this.startMove('throw', fx, moveCtx);
       }
 
-      // Character's exclusive cursed techniques work BOTH on ground and in mid-air!
-      if (this.buffer.magic2 > 0) {
-        this.buffer.magic2 = 0;
-        return this.startMove(this.secondarySpell, fx);
+      // 2. Cursed Reinforcement (Technique + Punch or Technique + Kick within 3f chord)
+      if (this.buffer.technique > 0 && this.buffer.punch > 0 && Math.abs(this.pressAge.technique - this.pressAge.punch) <= 3) {
+        this.buffer.technique = 0;
+        this.buffer.punch = 0;
+        const moveKey = this.grounded
+          ? (this.input.down ? 'crouchJab' : (this.isHoldingForward() ? 'straight' : 'jab'))
+          : 'airLight';
+        return this.startMove(moveKey, fx, Object.assign({ reinforced: true }, moveCtx));
       }
-      if (this.buffer.magic > 0) {
-        this.buffer.magic = 0;
-        return this.startMove(this.signatureSpell, fx);
+      if (this.buffer.technique > 0 && this.buffer.kick > 0 && Math.abs(this.pressAge.technique - this.pressAge.kick) <= 3) {
+        this.buffer.technique = 0;
+        this.buffer.kick = 0;
+        const moveKey = this.grounded
+          ? (this.input.down ? 'sweep' : (this.isHoldingForward() ? 'doubleKick' : 'frontKick'))
+          : (this.input.down ? 'flyingKick' : 'faceFlyingKick');
+        return this.startMove(moveKey, fx, Object.assign({ reinforced: true }, moveCtx));
       }
 
+      // 3. Contextual Cursed Technique (works on ground and in mid-air!)
+      if (this.buffer.technique > 0) {
+        const techs = this.charDef.techniques || {};
+        let chosen = null;
+
+        if (this.input.reversa && techs.reversa) {
+          chosen = techs.reversa;
+          this.reversaConsumed = true; // Never accidentally heal during Reversal!
+        } else if (this.input.down && techs.down) {
+          chosen = techs.down;
+        } else if (this.isHoldingForward() && techs.forward) {
+          chosen = techs.forward;
+        } else if (this.isHoldingBack() && techs.back) {
+          chosen = techs.back;
+        } else if (techs.neutral) {
+          chosen = techs.neutral;
+        }
+
+        this.buffer.technique = 0;
+        if (chosen) {
+          return this.startMove(chosen, fx, moveCtx);
+        }
+        return false;
+      }
+
+      // 4. Standard Physical Attacks (preserved 100%)
       if (this.grounded) {
         if (this.buffer.special > 0) {
           this.buffer.special = 0;
-          if (this.input.down) return this.startMove('doubleSweep', fx);
-          if (this.isHoldingForward()) return this.startMove('heavyStraight', fx);
-          return this.startMove('uppercut', fx);
+          if (this.input.down) return this.startMove('doubleSweep', fx, moveCtx);
+          if (this.isHoldingForward()) return this.startMove('heavyStraight', fx, moveCtx);
+          return this.startMove('uppercut', fx, moveCtx);
         }
         if (this.buffer.kick > 0) {
           this.buffer.kick = 0;
-          if (this.input.down) return this.startMove('sweep', fx);
-          if (this.isHoldingForward()) return this.startMove('doubleKick', fx);
-          return this.startMove('frontKick', fx);
+          if (this.input.down) return this.startMove('sweep', fx, moveCtx);
+          if (this.isHoldingForward()) return this.startMove('doubleKick', fx, moveCtx);
+          return this.startMove('frontKick', fx, moveCtx);
         }
         if (this.buffer.punch > 0) {
           this.buffer.punch = 0;
-          if (this.input.down) return this.startMove('crouchJab', fx);
-          if (this.isHoldingForward()) return this.startMove('straight', fx);
-          return this.startMove('jab', fx);
+          if (this.input.down) return this.startMove('crouchJab', fx, moveCtx);
+          if (this.isHoldingForward()) return this.startMove('straight', fx, moveCtx);
+          return this.startMove('jab', fx, moveCtx);
         }
       } else {
-        // Rich aerial moveset: Face-level Flying Kick, Low Flying Kick, Dive Kick, Air Knee!
         if (this.buffer.special > 0) {
           this.buffer.special = 0;
-          return this.startMove('diveKick', fx);
+          return this.startMove('diveKick', fx, moveCtx);
         }
         if (this.buffer.kick > 0) {
           this.buffer.kick = 0;
-          if (this.input.down) return this.startMove('flyingKick', fx);
-          return this.startMove('faceFlyingKick', fx);
+          if (this.input.down) return this.startMove('flyingKick', fx, moveCtx);
+          return this.startMove('faceFlyingKick', fx, moveCtx);
         }
         if (this.buffer.punch > 0) {
           this.buffer.punch = 0;
-          return this.startMove('airLight', fx);
+          return this.startMove('airLight', fx, moveCtx);
         }
       }
       return false;
     }
 
-    updateAttack(fx, projectiles, allowControl, hasActiveDomain) {
+    executeUtility(move, fx, moveCtx) {
+      const opponent = moveCtx.opponent;
+      const projectiles = moveCtx.projectiles;
+
+      if (move.utilityType === 'fakeClap') {
+        SF.Sound.clap();
+        fx.spawnBlockSpark(this.x + this.facing * 14, this.y - 84, this.facing);
+        fx.spawnText(this.x, this.y - 134, 'PALMA FALSA!', '#a78bfa');
+        return;
+      }
+
+      if (move.utilityType === 'boogieSwapEnemy' && opponent) {
+        if (Math.abs(opponent.x - this.x) > BOOGIE_MAX_RANGE) return;
+        SF.Sound.clap();
+        fx.spawnMagicExplosion(this.x, this.y - 68, '#a78bfa', '#ffffff');
+        fx.spawnMagicExplosion(opponent.x, opponent.y - 68, '#a78bfa', '#ffffff');
+
+        // Swap positions cleanly preserving each fighter's velocity & state
+        const tmpX = this.x;
+        const tmpY = this.y;
+        const tmpGrounded = this.grounded;
+        this.x = Math.max(this.stageLeft, Math.min(this.stageRight, opponent.x));
+        this.y = opponent.y;
+        this.grounded = opponent.grounded;
+        opponent.x = Math.max(opponent.stageLeft, Math.min(opponent.stageRight, tmpX));
+        opponent.y = tmpY;
+        opponent.grounded = tmpGrounded;
+
+        // Update auto-facing & enable swapped-into-own-projectile interaction!
+        this.facing = opponent.x >= this.x ? 1 : -1;
+        if (opponent.canAutoFace()) opponent.facing = this.x >= opponent.x ? 1 : -1;
+        if (projectiles) projectiles.enableFriendlyFire();
+        fx.spawnText(this.x, this.y - 138, 'BOOGIE WOOGIE!', '#c4b5fd');
+        return;
+      }
+
+      if (move.utilityType === 'boogieSwapStone' && projectiles) {
+        const stone = projectiles.getActiveStone(this);
+        if (!stone) return;
+        SF.Sound.clap();
+        fx.spawnMagicExplosion(this.x, this.y - 68, '#a78bfa', '#ffffff');
+        fx.spawnMagicExplosion(stone.x, stone.y, '#a78bfa', '#ffffff');
+
+        const oldX = this.x;
+        const oldY = this.y - 64;
+        this.x = Math.max(this.stageLeft, Math.min(this.stageRight, stone.x));
+        this.y = Math.min(this.groundY, stone.y + 10);
+        this.grounded = this.y >= this.groundY - 2;
+        stone.x = oldX;
+        stone.y = oldY;
+        if (opponent) this.facing = opponent.x >= this.x ? 1 : -1;
+        fx.spawnText(this.x, this.y - 138, 'TROCA!', '#c4b5fd');
+      }
+    }
+
+    updateAttack(fx, moveCtx, allowControl, hasSureHit) {
       const m = this.currentMove;
       if (!m) {
         this.state = this.grounded ? 'IDLE' : 'JUMP';
@@ -720,20 +953,31 @@ window.StickFight = window.StickFight || {};
         this.vx *= 0.78;
       }
 
-      // Spawn magic projectile at startup frame
-      if (m.isMagic && !this.magicSpawned && this.stateFrame >= m.startup) {
-        this.magicSpawned = true;
-        projectiles.spawn(this, m.magicType, hasActiveDomain);
-        if (m.isUltimate) {
-          SF.Sound.ultimate();
-          fx.screenFlash = {
-            color: m.magicType === 'hollowPurple' ? 'rgba(168, 85, 247, 0.35)' : 'rgba(255, 255, 255, 0.35)',
-            life: 0,
-            maxLife: 14,
-          };
-        } else if (m.magicType === 'fireArrow') SF.Sound.castFire();
-        else if (m.magicType === 'blueOrb' || m.magicType === 'redOrb') SF.Sound.castEnergy();
-        else SF.Sound.whiff(true);
+      // Spawn magic / utility / summon at startup frame
+      if (!this.magicSpawned && this.stateFrame >= m.startup) {
+        if (m.isMagic) {
+          this.magicSpawned = true;
+          moveCtx.projectiles.spawn(this, m.magicType, hasSureHit);
+          if (m.isUltimate) {
+            SF.Sound.ultimate();
+            fx.screenFlash = {
+              color: m.magicType === 'hollowPurple' ? 'rgba(168, 85, 247, 0.35)' : 'rgba(255, 255, 255, 0.35)',
+              life: 0,
+              maxLife: 14,
+            };
+          } else if (m.magicType === 'fireArrow') SF.Sound.castFire();
+          else if (m.magicType === 'blueOrb' || m.magicType === 'redOrb' || m.magicType === 'cursedStone') SF.Sound.castEnergy();
+          else SF.Sound.whiff(true);
+        } else if (m.isUtility) {
+          this.magicSpawned = true;
+          this.executeUtility(m, fx, moveCtx);
+        } else if (m.isSummonMove && moveCtx.summons) {
+          this.magicSpawned = true;
+          const maxS = moveCtx.domains.getMaxSummons(this);
+          moveCtx.summons.spawn(this, m.summonType, this.groundY, maxS);
+          SF.Sound.summon();
+          fx.spawnMagicExplosion(this.x + this.facing * 36, this.y - 44, '#10b981', '#09090b');
+        }
       }
 
       if (m.hits) {
@@ -749,7 +993,7 @@ window.StickFight = window.StickFight || {};
 
       const pastStartup = this.stateFrame >= m.startup;
       const canCancelMulti = !m.hits || this.stateFrame >= m.hits[m.hits.length - 1].start;
-      if (allowControl && !m.isMagic && pastStartup && canCancelMulti && (this.moveHasHit || this.moveWasBlocked)) {
+      if (allowControl && !m.isMagic && !m.isUtility && !m.isSummonMove && !m.isThrow && pastStartup && canCancelMulti && (this.moveHasHit || this.moveWasBlocked)) {
         const cancels = m.cancelOnHit || [];
 
         if (this.buffer.special > 0) {
@@ -758,7 +1002,7 @@ window.StickFight = window.StickFight || {};
             : 'diveKick';
           if (cancels.includes(desired)) {
             this.buffer.special = 0;
-            this.startMove(desired, fx);
+            this.startMove(desired, fx, moveCtx);
             return;
           }
         }
@@ -768,32 +1012,34 @@ window.StickFight = window.StickFight || {};
             : (this.input.down ? 'flyingKick' : 'faceFlyingKick');
           if (cancels.includes(desired)) {
             this.buffer.kick = 0;
-            this.startMove(desired, fx);
+            this.startMove(desired, fx, moveCtx);
             return;
           }
         }
         if (this.buffer.punch > 0 && m.nextPunch && cancels.includes(m.nextPunch)) {
           this.buffer.punch = 0;
-          this.startMove(m.nextPunch, fx);
+          this.startMove(m.nextPunch, fx, moveCtx);
           return;
         }
       }
 
       const totalFrames = this.getMoveTotalFrames(m);
       if (this.stateFrame >= totalFrames) {
-        // Whiffing a melee attack resets Black Flash focus streak!
-        if (!m.isMagic && !this.moveHasHit && !this.moveWasBlocked) {
+        if (!m.isMagic && !m.isUtility && !m.isSummonMove && !this.moveHasHit && !this.moveWasBlocked) {
           this.blackFlashBonus = 0;
         }
         this.currentMove = null;
         this.moveName = null;
+        this.moveReinforced = false;
         this.state = this.grounded ? (this.input.down ? 'CROUCH' : 'IDLE') : 'JUMP';
         this.stateFrame = 0;
       }
     }
 
     getActiveHit() {
-      if (this.state !== 'ATTACK' || !this.currentMove || this.currentMove.isMagic) return null;
+      if (this.state !== 'ATTACK' || !this.currentMove || this.currentMove.isMagic || this.currentMove.isUtility || this.currentMove.isSummonMove) {
+        return null;
+      }
       const m = this.currentMove;
 
       if (m.hits) {
@@ -807,6 +1053,7 @@ window.StickFight = window.StickFight || {};
               box: { x, y: this.y + hb.y, w: hb.w, h: hb.h },
               hitData: h,
               hitIndex: i,
+              reinforced: this.moveReinforced,
             };
           }
         }
@@ -821,6 +1068,7 @@ window.StickFight = window.StickFight || {};
           box: { x, y: this.y + hb.y, w: hb.w, h: hb.h },
           hitData: m,
           hitIndex: 0,
+          reinforced: this.moveReinforced,
         };
       }
       return null;
@@ -852,15 +1100,21 @@ window.StickFight = window.StickFight || {};
       return { x: this.x - 19, y: this.y - h, w: 38, h };
     }
 
-    receiveHit(hitData, attacker, fx, sureHit = false) {
+    receiveHit(hitData, attacker, fx, sureHit = false, reinforced = false) {
       if (this.invulnFrames > 0 || this.state === 'KO') return null;
+
+      // Throw rules (Section 10.1): cannot grab airborne or hitstunned/knocked-down opponents!
+      if (hitData.isThrow) {
+        if (!this.grounded || this.state === 'HITSTUN' || this.state === 'KNOCKDOWN') {
+          return null;
+        }
+      }
 
       const hitX = (this.x + attacker.x) * 0.5;
       const hitY = this.y + (hitData.hitLevel === 'low' ? -28 : -84);
 
-      // 1. Simple Domain: passable barrier that nullifies Domain Sure-Hits & ranged magic from outside.
-      //    Blocking an Ultimate (Vazio Roxo / Corte do Mundo) drains a MASSIVE 55 CE!
-      if (this.isDomainShielding()) {
+      // 1. Simple Domain: nullifies ranged magic & Ultimates (-55 CE); does NOT block throws or melee inside!
+      if (this.isDomainShielding() && !hitData.isThrow) {
         const attackerInside = Math.abs(attacker.x - this.x) < SIMPLE_DOMAIN_RADIUS;
         const blocksThisHit =
           Boolean(hitData.isUltimate) ||
@@ -868,7 +1122,7 @@ window.StickFight = window.StickFight || {};
           (Boolean(hitData.isMagic) && !attackerInside);
 
         if (blocksThisHit) {
-          const drain = hitData.isUltimate ? 55 : DOMAIN_SHIELD_HIT_COST;
+          const drain = hitData.isUltimate ? DOMAIN_SHIELD_ULT_COST : DOMAIN_SHIELD_HIT_COST;
           this.energy = Math.max(0, this.energy - drain);
           SF.Sound.block();
           fx.spawnBlockSpark(hitX, hitY, attacker.facing);
@@ -880,13 +1134,31 @@ window.StickFight = window.StickFight || {};
           } else {
             fx.spawnText(this.x, this.y - 134, 'DOMÍNIO SIMPLES!', '#c084fc');
           }
-          return { blocked: true, hitstop: hitData.isUltimate ? 12 : 4, shake: hitData.isUltimate ? 10 : 3 };
+          return { blocked: true, damageDealt: 0, hitstop: hitData.isUltimate ? 12 : 4, shake: hitData.isUltimate ? 10 : 3 };
         }
       }
 
-      // 2. Normal directional block (bypassed by Domain Expansion Sure-Hit!)
+      // 2. Directional Block + Precision Parry (Section 10.2)
       const blocked = this.isBlocking(hitData.hitLevel, sureHit);
       if (blocked) {
+        const isParry =
+          this.parryWindowFrames > 0 &&
+          !hitData.isUltimate &&
+          !hitData.isThrow &&
+          !sureHit;
+
+        if (isParry) {
+          this.parryWindowFrames = 0;
+          this.state = this.input.down ? 'CROUCH_BLOCK' : 'BLOCK';
+          this.stateFrame = 0;
+          this.blockstunFrames = 4; // Crisp counter-attack opportunity!
+          this.vx = attacker.facing * (hitData.knockbackX * 0.3);
+          SF.Sound.parry();
+          fx.spawnHitSpark(hitX, hitY, -attacker.facing, false);
+          fx.spawnText(this.x, this.y - 138, 'PARRY!', '#fde047');
+          return { blocked: true, parried: true, damageDealt: 0, hitstop: 7, shake: 4 };
+        }
+
         const chip = Math.max(1, Math.round(hitData.damage * 0.15));
         this.hp = Math.max(1, this.hp - chip);
         this.state = this.input.down ? 'CROUCH_BLOCK' : 'BLOCK';
@@ -897,31 +1169,44 @@ window.StickFight = window.StickFight || {};
         SF.Sound.block();
         fx.spawnBlockSpark(hitX, hitY, attacker.facing);
         fx.spawnText(this.x, this.y - 134, 'GUARD', '#38bdf8');
-        return { blocked: true, hitstop: Math.max(3, hitData.hitstop - 2), shake: 3 };
+        return { blocked: true, damageDealt: chip, hitstop: Math.max(3, hitData.hitstop - 2), shake: 3 };
       }
 
-      // 3. Clean Hit! Taking a hit resets the victim's Black Flash focus streak!
+      // 3. Clean Hit!
       this.blackFlashBonus = 0;
-      const isCounter = this.state === 'ATTACK' && this.currentMove && this.stateFrame < this.currentMove.startup;
+      const isCounter = !hitData.isThrow && this.state === 'ATTACK' && this.currentMove && this.stateFrame < this.currentMove.startup;
 
-      // Increment combo FIRST so escalating combo multiplier scales each consecutive hit UP!
       this.comboTaken++;
       attacker.comboDone++;
       attacker.comboTimer = 60;
       const comboMult = attacker.getComboMultiplier();
 
-      // Lucky Kokusen (Black Flash) on melee hits -> 2.5x damage!
-      // Chance grows continuously while attacker hasn't taken a hit (+ bonus per clean melee hit).
+      const isPhysical = !hitData.isMagic && !hitData.isDomainStrike && !hitData.isSummon && !hitData.isDelayedFollowup;
+
+      // Black Flash check (disabled for throws, magic, summons, and Divergent Fist 2nd hit)
       let isKokusen = false;
-      if (!hitData.isMagic && !hitData.isDomainStrike) {
+      if (isPhysical && !hitData.noBlackFlash) {
         const chance = attacker.getBlackFlashChance(Boolean(hitData.heavy));
         if (Math.random() < chance) {
           isKokusen = true;
         }
-        attacker.blackFlashBonus = Math.min(KOKUSEN_MAX_CHANCE - KOKUSEN_BASE_CHANCE, attacker.blackFlashBonus + 0.04);
+        const bf = attacker.charDef.blackFlash;
+        attacker.blackFlashBonus = Math.min(bf.max - bf.base, attacker.blackFlashBonus + bf.hitBonus);
       }
 
-      let dmg = hitData.damage * comboMult;
+      let baseDmg = hitData.damage;
+      if (isPhysical) {
+        baseDmg *= attacker.charDef.stats.meleeMult;
+        if (reinforced) baseDmg *= 1.25;
+      }
+
+      // Itadori's Soul Sanctuary domain intensifies soul impact on physical hits!
+      if (isPhysical && attacker.inOwnDomain && attacker.charDef.domain && attacker.charDef.domain.type === 'soulSanctuary') {
+        baseDmg += attacker.charDef.domain.soulBonusDmg || 2;
+        this.soulDebuffFrames = Math.max(this.soulDebuffFrames, 180);
+      }
+
+      let dmg = baseDmg * comboMult;
       if (isCounter) dmg *= 1.15;
       if (isKokusen) dmg *= 2.5;
       dmg = Math.round(dmg);
@@ -929,6 +1214,21 @@ window.StickFight = window.StickFight || {};
       this.hp = Math.max(0, this.hp - dmg);
       this.currentMove = null;
       this.moveName = null;
+
+      // Itadori's Divergent Fist: schedule delayed 2nd cursed impact!
+      if (hitData.divergentFollowup) {
+        attacker.delayedImpacts.push({
+          target: this,
+          timer: hitData.divergentFollowup.delay,
+          damage: hitData.divergentFollowup.damage,
+        });
+      }
+
+      // Itadori's Soul Strike: -50% heal efficiency for 4 seconds!
+      if (hitData.appliesSoulDebuff) {
+        this.soulDebuffFrames = Math.max(this.soulDebuffFrames, hitData.appliesSoulDebuff);
+        fx.spawnText(this.x, this.y - 148, 'ALMA FERIDA (-50% CURA)', '#fb923c');
+      }
 
       this.vx = attacker.facing * (isKokusen ? hitData.knockbackX * 1.35 : hitData.knockbackX);
       if (hitData.knockbackY < 0) {
@@ -961,7 +1261,9 @@ window.StickFight = window.StickFight || {};
         fx.spawnKokusen(hitX, hitY);
       } else {
         fx.spawnHitSpark(hitX, hitY, attacker.facing, Boolean(hitData.heavy) || this.hp <= 0);
-        if (sureHit) {
+        if (hitData.isThrow) {
+          fx.spawnText(this.x, this.y - 138, 'AGARRADO!', '#facc15');
+        } else if (sureHit && hitData.isMagic) {
           fx.spawnText(this.x, this.y - 138, 'ACERTO CERTO!', '#c084fc');
         } else if (isCounter) {
           fx.spawnText(this.x, this.y - 138, 'COUNTER!', '#fb923c');
@@ -971,6 +1273,7 @@ window.StickFight = window.StickFight || {};
       return {
         blocked: false,
         kokusen: isKokusen,
+        damageDealt: dmg,
         hitstop: this.hp <= 0 ? 18 : (isKokusen ? 16 : hitData.hitstop + (isCounter ? 3 : 0)),
         shake: this.hp <= 0 ? 14 : (isKokusen ? 16 : (hitData.heavy ? 9 : 4)),
       };
@@ -985,7 +1288,6 @@ window.StickFight = window.StickFight || {};
       if (this.state === 'HITSTUN') {
         return this.hitstunFrames > 14 ? L.hitstunHeavy : L.hitstun;
       }
-      if (this.state === 'DOMAIN_SHIELD') return L.domainSign;
       if (this.state === 'BLOCK') return L.blockStand;
       if (this.state === 'CROUCH_BLOCK') return L.blockCrouch;
       if (this.state === 'DASH') return this.dashDir === 1 ? L.dashFwd : L.dashBack;
@@ -994,33 +1296,20 @@ window.StickFight = window.StickFight || {};
       if (this.state === 'ATTACK' && this.currentMove) {
         const m = this.currentMove;
         if (m.hits) {
-          if (this.stateFrame < m.hits[0].start) {
-            return L[m.windupPose] || L.idle;
-          }
+          if (this.stateFrame < m.hits[0].start) return L[m.windupPose] || L.idle;
           for (let i = 0; i < m.hits.length; i++) {
             const h = m.hits[i];
-            if (this.stateFrame >= h.start && this.stateFrame < h.end + 3) {
-              return L[h.pose] || L.idle;
-            }
+            if (this.stateFrame >= h.start && this.stateFrame < h.end + 3) return L[h.pose] || L.idle;
           }
-          if (this.stateFrame < m.hits[m.hits.length - 1].start) {
-            return L[m.windupPose] || L.idle;
-          }
+          if (this.stateFrame < m.hits[m.hits.length - 1].start) return L[m.windupPose] || L.idle;
           return m.crouchMove ? L.crouch : L.idle;
         }
-
-        if (this.stateFrame < m.startup) {
-          return L[m.windupPose] || L.idle;
-        }
-        if (this.stateFrame < m.startup + m.active + 2) {
-          return L[m.activePose] || L.idle;
-        }
+        if (this.stateFrame < m.startup) return L[m.windupPose] || L.idle;
+        if (this.stateFrame < m.startup + m.active + 2) return L[m.activePose] || L.idle;
         return this.grounded ? (this.input.down || m.crouchMove ? L.crouch : L.idle) : L.jumpFall;
       }
 
-      if (!this.grounded) {
-        return this.vy < 1 ? L.jumpRise : L.jumpFall;
-      }
+      if (!this.grounded) return this.vy < 1 ? L.jumpRise : L.jumpFall;
 
       if (this.state === 'WALK') {
         const blend = (Math.sin(this.walkCycle) + 1) * 0.5;
@@ -1040,9 +1329,7 @@ window.StickFight = window.StickFight || {};
       const m = this.currentMove;
       if (m.hits) {
         for (const h of m.hits) {
-          if (this.stateFrame >= h.start - 1 && this.stateFrame <= h.end + 1) {
-            return h.trailJoint || null;
-          }
+          if (this.stateFrame >= h.start - 1 && this.stateFrame <= h.end + 1) return h.trailJoint || null;
         }
         return null;
       }
@@ -1059,10 +1346,7 @@ window.StickFight = window.StickFight || {};
         const m = this.currentMove;
         if (m.hits) {
           for (const h of m.hits) {
-            if (this.stateFrame >= h.start && this.stateFrame <= h.end) {
-              speed = 0.72;
-              break;
-            }
+            if (this.stateFrame >= h.start && this.stateFrame <= h.end) { speed = 0.72; break; }
           }
         } else if (this.stateFrame >= m.startup && this.stateFrame <= m.startup + m.active) {
           speed = 0.72;
@@ -1077,8 +1361,9 @@ window.StickFight = window.StickFight || {};
       const trailJoint = this.getActiveTrailJoint();
       if (trailJoint && this.joints[trailJoint]) {
         const tip = this.joints[trailJoint];
+        const trailColor = this.moveReinforced ? '#c084fc' : this.accent;
         if (this.prevTrailPos) {
-          fx.spawnTrail(this.prevTrailPos, tip, this.accent);
+          fx.spawnTrail(this.prevTrailPos, tip, trailColor);
         }
         this.prevTrailPos = { x: tip.x, y: tip.y };
       } else {
@@ -1121,24 +1406,22 @@ window.StickFight = window.StickFight || {};
       if (this.invulnFrames > 0 && Math.floor(this.invulnFrames / 2) % 2 === 0) {
         ctx.globalAlpha = 0.55;
       }
+      if (this.moveReinforced) {
+        ctx.shadowColor = '#c084fc';
+        ctx.shadowBlur = 14;
+      }
       SF.Poses.drawSkeleton(ctx, this.joints, this.color, 6.5, false, this.accent, this.ribbon);
       ctx.restore();
 
-      // Subuxa's charging flame arrow between hands during invisible bow draw!
       if (this.state === 'ATTACK' && this.moveName === 'castFireArrow' && this.currentMove && this.stateFrame < this.currentMove.startup) {
         this.drawChargingFireArrow(ctx);
       }
-
-      // Ultimate charging visuals (Gogo: Blue + Red converging into Purple | Subuxa: World Slash spatial cracks)
       if (this.state === 'ATTACK' && this.currentMove && this.currentMove.isUltimate && this.stateFrame < this.currentMove.startup) {
         this.drawChargingUltimate(ctx);
       }
-
-      // Simple Domain Shield visual barrier
       if (this.isDomainShielding()) {
         this.drawDomainShield(ctx);
       }
-
       if (showDebug) {
         this.drawDebugBoxes(ctx);
       }
@@ -1152,7 +1435,6 @@ window.StickFight = window.StickFight || {};
 
       ctx.save();
       if (m.magicType === 'hollowPurple') {
-        // Blue & Red spheres converging into Hollow Purple!
         const sep = (1 - t) * 54;
         if (sep > 6) {
           ctx.fillStyle = '#3b82f6';
@@ -1169,7 +1451,6 @@ window.StickFight = window.StickFight || {};
           ctx.arc(cx, cy + sep, 16, 0, Math.PI * 2);
           ctx.fill();
         }
-        // Emerging purple core
         const pr = 10 + t * 34;
         const grad = ctx.createRadialGradient(cx, cy, 2, cx, cy, pr * 1.5);
         grad.addColorStop(0, '#ffffff');
@@ -1180,7 +1461,6 @@ window.StickFight = window.StickFight || {};
         ctx.arc(cx, cy, pr * 1.5, 0, Math.PI * 2);
         ctx.fill();
       } else {
-        // World Slash: gathering black-and-white reality cracks around Subuxa
         ctx.strokeStyle = '#ffffff';
         ctx.lineWidth = 2 + t * 2.5;
         ctx.shadowColor = '#ffffff';
@@ -1208,10 +1488,8 @@ window.StickFight = window.StickFight || {};
 
       ctx.save();
       ctx.lineCap = 'round';
-      // Fiery glow around the arrow being drawn between the two hands
       ctx.shadowColor = '#f97316';
       ctx.shadowBlur = 12 + charge * 18;
-
       ctx.strokeStyle = '#f97316';
       ctx.lineWidth = 5 + charge * 5;
       ctx.beginPath();
@@ -1226,7 +1504,6 @@ window.StickFight = window.StickFight || {};
       ctx.lineTo(tipX, tipY);
       ctx.stroke();
 
-      // Blazing arrowhead growing at the tip
       const headR = 5 + charge * 8;
       const grad = ctx.createRadialGradient(tipX, tipY, 1, tipX, tipY, headR * 1.8);
       grad.addColorStop(0, '#ffffff');
@@ -1246,7 +1523,6 @@ window.StickFight = window.StickFight || {};
       const radius = SIMPLE_DOMAIN_RADIUS;
       const energyRatio = Math.max(0.2, this.energy / this.maxEnergy);
 
-      // Subtle passable aura ring (open/translucent so it clearly reads as enterable)
       const grad = ctx.createRadialGradient(cx, cy, radius * 0.45, cx, cy, radius);
       grad.addColorStop(0, 'rgba(168, 85, 247, 0.02)');
       grad.addColorStop(0.85, 'rgba(168, 85, 247, 0.14)');
@@ -1256,7 +1532,6 @@ window.StickFight = window.StickFight || {};
       ctx.arc(cx, cy, radius, 0, Math.PI * 2);
       ctx.fill();
 
-      // Rotating dashed Simple Domain boundary
       ctx.translate(cx, cy);
       ctx.rotate(this.idleTime * 0.03);
       ctx.strokeStyle = `rgba(216, 180, 254, ${0.35 + energyRatio * 0.5})`;
@@ -1266,7 +1541,6 @@ window.StickFight = window.StickFight || {};
       ctx.arc(0, 0, radius, 0, Math.PI * 2);
       ctx.stroke();
 
-      // Ground Simple Domain circle showing the exact enterable boundary
       ctx.restore();
       ctx.save();
       ctx.strokeStyle = 'rgba(192, 132, 252, 0.85)';

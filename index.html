@@ -20,13 +20,14 @@
           <button class="btn mode-btn" data-mode="training">Treino</button>
           <button class="btn mode-btn" data-mode="pvp">2P Local</button>
         </div>
+        <button class="btn btn-accent" id="btn-chars" title="Selecionar Personagens">Personagens</button>
         <label class="btn cheat-toggle" title="Mantém a Energia (CE) sempre em 100 para testes">
           <input type="checkbox" id="cheat-inf-energy">
           <span>Energia Infinita</span>
         </label>
         <button class="btn" id="btn-hitboxes" title="Mostrar Hitboxes e Frame Data (F1)">Hitboxes [F1]</button>
         <button class="btn" id="btn-sound" title="Ligar/Desligar Som (M)">Som: ON</button>
-        <button class="btn btn-accent" id="btn-reset" title="Reiniciar Round (Backspace)">Reiniciar [⌫]</button>
+        <button class="btn" id="btn-reset" title="Reiniciar Round (Backspace)">Reiniciar [⌫]</button>
       </div>
     </header>
 
@@ -37,7 +38,7 @@
         <!-- Player 1 -->
         <div class="hud-fighter hud-p1">
           <div class="hud-meta">
-            <span class="fighter-name p1-color">P1 — GOGO</span>
+            <span class="fighter-name p1-color" id="p1-name">P1 — GOGO</span>
             <span class="hp-value" id="p1-hp-text">100 / 100 HP</span>
             <div class="rounds" id="p1-rounds">
               <span class="round-dot"></span>
@@ -49,16 +50,17 @@
             <div class="hp-fill p1-hp" id="p1-hp"></div>
           </div>
           <div class="energy-row">
-            <div class="energy-track" title="Energia Amaldiçoada (Magias, Domínio e Expansão)">
+            <div class="energy-track" title="Energia Amaldiçoada (Técnicas, Reversa e Domínio)">
               <div class="energy-fill" id="p1-energy"></div>
             </div>
-            <span class="energy-label" id="p1-energy-text">CE 30</span>
+            <span class="energy-label" id="p1-energy-text">CE 35</span>
           </div>
           <div class="sub-bars">
             <div class="stamina-track" title="Energia de Dash / Esquiva">
               <div class="stamina-fill" id="p1-stamina"></div>
             </div>
-            <span class="reserve-pill" id="p1-reserve" title="Energia Reserva (Q)">RES 50</span>
+            <span class="reserve-pill" id="p1-reserve" title="Reserva (Q) e Black Flash">RES 50 · BF 8%</span>
+            <span class="status-pill" id="p1-status">ULT</span>
             <span class="state-pill" id="p1-state">IDLE</span>
           </div>
           <div class="combo-box" id="p1-combo">
@@ -89,14 +91,15 @@
             <div class="hp-fill p2-hp" id="p2-hp"></div>
           </div>
           <div class="energy-row energy-row-right">
-            <span class="energy-label" id="p2-energy-text">CE 30</span>
-            <div class="energy-track" title="Energia Amaldiçoada (Magias, Domínio e Expansão)">
+            <span class="energy-label" id="p2-energy-text">CE 35</span>
+            <div class="energy-track" title="Energia Amaldiçoada (Técnicas, Reversa e Domínio)">
               <div class="energy-fill energy-fill-right" id="p2-energy"></div>
             </div>
           </div>
           <div class="sub-bars sub-bars-right">
             <span class="state-pill" id="p2-state">IDLE</span>
-            <span class="reserve-pill" id="p2-reserve" title="Energia Reserva (Num7)">RES 50</span>
+            <span class="status-pill" id="p2-status">ULT</span>
+            <span class="reserve-pill" id="p2-reserve" title="Reserva (Num7) e Black Flash">RES 50 · BF 8%</span>
             <div class="stamina-track" title="Energia de Dash / Esquiva">
               <div class="stamina-fill" id="p2-stamina"></div>
             </div>
@@ -112,39 +115,63 @@
       <!-- Center Banner (FIGHT / K.O. / WINS) -->
       <div class="banner" id="banner" aria-live="polite"></div>
 
+      <!-- Character Select Overlay -->
+      <div class="char-select-overlay" id="char-select-overlay">
+        <div class="char-select-panel">
+          <div class="cs-header">
+            <h2>SELEÇÃO DE PERSONAGENS</h2>
+            <p class="cs-sub">Escolha qualquer lutador para P1 e P2/CPU (confrontos espelhados suportados)</p>
+          </div>
+          <div class="cs-columns">
+            <div class="cs-col">
+              <div class="cs-col-title p1-color">JOGADOR 1</div>
+              <div class="cs-grid" id="cs-p1-grid"></div>
+              <div class="cs-details" id="cs-p1-details"></div>
+            </div>
+            <div class="cs-col">
+              <div class="cs-col-title p2-color" id="cs-p2-title">CPU / JOGADOR 2</div>
+              <div class="cs-grid" id="cs-p2-grid"></div>
+              <div class="cs-details" id="cs-p2-details"></div>
+            </div>
+          </div>
+          <div class="cs-footer">
+            <button class="btn btn-accent btn-lg" id="btn-start-fight">LUTAR!</button>
+          </div>
+        </div>
+      </div>
+
       <!-- Game Canvas -->
       <canvas id="game-canvas" width="1100" height="560"></canvas>
     </main>
 
-    <!-- Controls Legend -->
+    <!-- Controls Legend (compact 9-key layout per player) -->
     <footer class="controls-bar">
       <div class="ctrl-group">
-        <span class="ctrl-title p1-color">P1 — GOGO (ESQUERDA)</span>
-        <span class="ctrl-item"><kbd>A</kbd><kbd>D</kbd><kbd>W</kbd><kbd>S</kbd> Mover</span>
-        <span class="ctrl-item"><kbd>F</kbd> Socos</span>
-        <span class="ctrl-item"><kbd>G</kbd> Chutes / <kbd>Ar</kbd>+<kbd>G</kbd> Voadora Cara</span>
-        <span class="ctrl-item"><kbd>H</kbd> Gancho / <kbd>S</kbd>+<kbd>H</kbd> Rasteira Dupla</span>
-        <span class="ctrl-item"><kbd>R</kbd> Bola Azul · <kbd>T</kbd> Vermelho · <kbd>Z</kbd> Vazio Roxo (1x)</span>
-        <span class="ctrl-item"><kbd>C</kbd> Domínio Simples · <kbd>V</kbd> Vazio Infinito · <kbd>Q</kbd> Reserva · <kbd>X</kbd> Cura</span>
-        <span class="ctrl-item"><kbd>Shift</kbd> Dash</span>
+        <span class="ctrl-title p1-color">P1 (ESQUERDA)</span>
+        <span class="ctrl-item"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Mover / Parry</span>
+        <span class="ctrl-item"><kbd>F</kbd> Soco · <kbd>G</kbd> Chute · <kbd>F</kbd>+<kbd>G</kbd> Agarrão · <kbd>H</kbd> Especial</span>
+        <span class="ctrl-item"><kbd>R</kbd> Técnica · <kbd>X</kbd> Reversa (segurar: Cura / +<kbd>R</kbd>: Reversão)</span>
+        <span class="ctrl-item"><kbd>C</kbd> Dom. Simples · <kbd>Frente</kbd>+<kbd>C</kbd> Expansão · <kbd>Q</kbd> Reserva · <kbd>Shift</kbd> Dash</span>
       </div>
       <div class="ctrl-group" id="p2-controls">
-        <span class="ctrl-title p2-color">P2 — SUBUXA (SETAS + NUMPAD)</span>
+        <span class="ctrl-title p2-color">P2 (SETAS + NUMPAD)</span>
         <span class="ctrl-item"><kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd> Mover</span>
-        <span class="ctrl-item"><kbd>Num1</kbd> Socos · <kbd>Num2</kbd> Chutes · <kbd>Num3</kbd> Gancho</span>
-        <span class="ctrl-item"><kbd>Num4</kbd> Corte Foice · <kbd>Num5</kbd> Flecha de Fogo · <kbd>Num*</kbd>/<kbd>Num-</kbd> Corte do Mundo (1x)</span>
-        <span class="ctrl-item"><kbd>Num6</kbd> Domínio · <kbd>Num+</kbd>/<kbd>Num9</kbd> Santuário · <kbd>Num7</kbd> Reserva · <kbd>Num8</kbd> Cura</span>
-        <span class="ctrl-item"><kbd>Num0</kbd> Dash</span>
+        <span class="ctrl-item"><kbd>1</kbd> Soco · <kbd>2</kbd> Chute · <kbd>1</kbd>+<kbd>2</kbd> Agarrão · <kbd>3</kbd> Especial</span>
+        <span class="ctrl-item"><kbd>4</kbd> Técnica · <kbd>5</kbd> Reversa · <kbd>6</kbd> Domínio · <kbd>7</kbd> Reserva · <kbd>0</kbd> Dash</span>
       </div>
     </footer>
   </div>
 
   <!-- Scripts loaded in dependency order (works via file:// and http://) -->
   <script defer src="js/audio.js"></script>
+  <script defer src="js/input.js"></script>
   <script defer src="js/poses.js"></script>
   <script defer src="js/moves.js"></script>
+  <script defer src="js/characters.js"></script>
   <script defer src="js/effects.js"></script>
   <script defer src="js/projectiles.js"></script>
+  <script defer src="js/summons.js"></script>
+  <script defer src="js/domains.js"></script>
   <script defer src="js/fighter.js"></script>
   <script defer src="js/ai.js"></script>
   <script defer src="js/main.js"></script>
