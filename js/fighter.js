@@ -18,8 +18,8 @@ window.StickFight = window.StickFight || {};
   const DOMAIN_SHIELD_HIT_COST = 8;
   const DOMAIN_SHIELD_ULT_COST = 55;
   const SIMPLE_DOMAIN_RADIUS = 115;
-  const DOMAIN_EXPANSION_REQ = 85;
-  const DOMAIN_EXPANSION_COST = 80;
+  const DOMAIN_EXPANSION_REQ = 45;     // Needs >=45 CE; drains continuously until CE runs out!
+  const DOMAIN_EXPANSION_COST = 20;    // Upfront burst cost; then infinite while CE > 0!
   const MAX_SAFE_DOMAINS = 2;
   const BURNOUT_DAMAGE = 18;
   const HEAL_ENERGY_COST = 20;
@@ -542,7 +542,12 @@ window.StickFight = window.StickFight || {};
         if (this.isHoldingForward()) {
           this.buffer.domain = 0;
           this.domainConsumedForExpansion = true;
-          this.tryRequestDomainExpansion(fx);
+          // If already maintaining own domain, Forward+Domain closes it voluntarily!
+          if (hasActiveDomain) {
+            domains.deactivate(this, fx);
+          } else {
+            this.tryRequestDomainExpansion(fx);
+          }
         } else {
           this.buffer.domain = 0;
         }
@@ -566,10 +571,9 @@ window.StickFight = window.StickFight || {};
           this.simpleDomainActive = false;
           this.triggerExhaustionKO(fx);
         }
-      } else if (allowControl && this.state !== 'KO') {
-        // Normal CE regen during clash (no double bonus); boosted only during uncontested own domain
-        const regen = (hasUncontestedDomain && !isClashing) ? ENERGY_DOMAIN_REGEN : ENERGY_SURVIVAL_REGEN;
-        this.energy = Math.min(this.maxEnergy, this.energy + regen);
+      } else if (allowControl && this.state !== 'KO' && !hasActiveDomain) {
+        // Passive CE regeneration only when NOT maintaining a Domain Expansion (which drains CE!)
+        this.energy = Math.min(this.maxEnergy, this.energy + ENERGY_SURVIVAL_REGEN);
       }
 
       // Black Flash concentration growth while untouched
@@ -665,7 +669,7 @@ window.StickFight = window.StickFight || {};
           break;
 
         case 'ATTACK':
-          this.updateAttack(fx, moveCtx, allowControl, domains.hasSureHit(this));
+          this.updateAttack(fx, moveCtx, allowControl, domains.hasSureHit(this, opponent));
           break;
 
         default:

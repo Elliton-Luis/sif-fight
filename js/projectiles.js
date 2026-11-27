@@ -229,7 +229,7 @@ window.StickFight = window.StickFight || {};
       });
     }
 
-    update(p1, p2, fx, stageWidth) {
+    update(p1, p2, fx, stageWidth, obstacles = null) {
       const results = { hitstop: 0, shake: 0 };
 
       for (let i = this.list.length - 1; i >= 0; i--) {
@@ -238,9 +238,9 @@ window.StickFight = window.StickFight || {};
 
         const target = pr.owner === p1 ? p2 : p1;
 
-        // ===== GOGO's RED ORB (Push & Wall Crush!) =====
+        // ===== GOGO's RED ORB (Push & Wall/Obstacle Crush!) =====
         if (pr.type === 'redOrb') {
-          this.updateRedOrb(pr, target, fx, stageWidth, results);
+          this.updateRedOrb(pr, target, fx, stageWidth, results, obstacles);
           if (!pr.alive || pr.life >= pr.maxLife || pr.x < -60 || pr.x > stageWidth + 60) {
             if (pr.alive && !pr.pushingTarget) {
               pr.owner.blackFlashBonus = 0;
@@ -477,7 +477,7 @@ window.StickFight = window.StickFight || {};
       return results;
     }
 
-    updateRedOrb(pr, target, fx, stageWidth, results) {
+    updateRedOrb(pr, target, fx, stageWidth, results, obstacles = null) {
       // Sure-hit homing before latching onto target
       if (!pr.pushingTarget && pr.sureHit && target.state !== 'KO') {
         const dx = target.x - pr.x;
@@ -573,9 +573,18 @@ window.StickFight = window.StickFight || {};
       pr.x = target.x - pr.facing * 24;
       pr.y = target.y - 68;
 
+      const hitOb = obstacles ? obstacles.findHitObstacle(target.x, target.y, 16) : null;
       const atWall =
+        Boolean(hitOb) ||
         (pr.facing === 1 && target.x >= target.stageRight - 6) ||
         (pr.facing === -1 && target.x <= target.stageLeft + 6);
+
+      // Pin against obstacle if slamming into a Car or Rock!
+      if (hitOb) {
+        target.x = pr.facing === 1
+          ? Math.min(target.x, hitOb.x - hitOb.w * 0.5 - 6)
+          : Math.max(target.x, hitOb.x + hitOb.w * 0.5 + 6);
+      }
 
       if (atWall) {
         pr.crushTick--;
@@ -592,9 +601,11 @@ window.StickFight = window.StickFight || {};
             hitLevel: 'mid',
             isMagic: true,
           };
-          // Crushing damage ignores normal block — must use Simple Domain or Dash!
           const res = target.receiveHit(crushData, pr.owner, fx, true);
-          fx.spawnText(target.x, target.y - 144, 'ESMAGAMENTO!', '#ef4444');
+          if (hitOb && obstacles) {
+            obstacles.damageObstacle(hitOb, 6, fx);
+          }
+          fx.spawnText(target.x, target.y - 144, hitOb ? 'ESMAGADO NO OBSTÁCULO!' : 'ESMAGAMENTO!', '#ef4444');
           fx.spawnHitSpark(target.x, target.y - 72, pr.facing, true);
           if (res) {
             results.shake = Math.max(results.shake, 7);

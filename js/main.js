@@ -3,9 +3,10 @@ window.StickFight = window.StickFight || {};
 (function (SF) {
   const CANVAS_W = 1100;
   const CANVAS_H = 560;
+  const WORLD_W = 2600;
   const GROUND_Y = 472;
-  const STAGE_LEFT = 72;
-  const STAGE_RIGHT = CANVAS_W - 72;
+  const STAGE_LEFT = 80;
+  const STAGE_RIGHT = WORLD_W - 80;
   const FIXED_DT = 1000 / 60;
 
   const canvas = document.getElementById('game-canvas');
@@ -76,14 +77,19 @@ window.StickFight = window.StickFight || {};
 
   const fx = new SF.EffectsManager();
   const projectiles = new SF.ProjectileManager();
+  const obstacles = new SF.ObstacleManager(WORLD_W, GROUND_Y);
   const summons = new SF.SummonManager();
   const domains = new SF.DomainManager();
   const ai = new SF.AIController();
 
+  // Dynamic camera (smooth pan + zoom out as fighters move farther apart!)
+  let camX = WORLD_W * 0.5;
+  let camZoom = 1.0;
+
   const p1 = new SF.Fighter({
     id: 'p1',
     charId: selectedP1,
-    x: 340,
+    x: WORLD_W * 0.5 - 180,
     groundY: GROUND_Y,
     stageLeft: STAGE_LEFT,
     stageRight: STAGE_RIGHT,
@@ -93,7 +99,7 @@ window.StickFight = window.StickFight || {};
   const p2 = new SF.Fighter({
     id: 'p2',
     charId: selectedP2,
-    x: CANVAS_W - 340,
+    x: WORLD_W * 0.5 + 180,
     groundY: GROUND_Y,
     stageLeft: STAGE_LEFT,
     stageRight: STAGE_RIGHT,
@@ -261,9 +267,12 @@ window.StickFight = window.StickFight || {};
     p2.reset(-1);
     fx.clear();
     projectiles.clear();
+    obstacles.reset();
     summons.clear();
     domains.clear();
     ai.reset();
+    camX = WORLD_W * 0.5;
+    camZoom = 1.0;
     hitstopFrames = 0;
     shakeMag = 0;
     roundTimer = 99;
@@ -330,8 +339,8 @@ window.StickFight = window.StickFight || {};
     const p1Hurt = p1.getHurtbox();
     const p2Hurt = p2.getHurtbox();
 
-    const p1SureHit = domains.hasSureHit(p1);
-    const p2SureHit = domains.hasSureHit(p2);
+    const p1SureHit = domains.hasSureHit(p1, p2);
+    const p2SureHit = domains.hasSureHit(p2, p1);
 
     let maxHitstop = 0;
     let maxShake = 0;
@@ -479,9 +488,13 @@ window.StickFight = window.StickFight || {};
 
       const prevP1Hp = p1.hp;
       const prevP2Hp = p2.hp;
-      const projRes = projectiles.update(p1, p2, fx, CANVAS_W);
+      const projRes = projectiles.update(p1, p2, fx, WORLD_W, obstacles);
       if (projRes.hitstop > 0) hitstopFrames = Math.max(hitstopFrames, projRes.hitstop);
       if (projRes.shake > 0) shakeMag = Math.max(shakeMag, projRes.shake);
+
+      const obRes = obstacles.update(p1, p2, fx, domains);
+      if (obRes.hitstop > 0) hitstopFrames = Math.max(hitstopFrames, obRes.hitstop);
+      if (obRes.shake > 0) shakeMag = Math.max(shakeMag, obRes.shake);
 
       const sumRes = summons.update(p1, p2, fx, projectiles, GROUND_Y, STAGE_LEFT, STAGE_RIGHT);
       if (sumRes.hitstop > 0) hitstopFrames = Math.max(hitstopFrames, sumRes.hitstop);
@@ -525,6 +538,20 @@ window.StickFight = window.StickFight || {};
       else if (p1Dead) finishRound(p2, p1.energy <= 0 ? 'EXAUSTÃO' : '');
     }
 
+    // Update dynamic camera: zooms out smoothly as fighters move apart!
+    const dist = Math.abs(p1.x - p2.x);
+    const desiredZoom = Math.max(0.44, Math.min(1.04, 820 / (dist + 380)));
+    camZoom += (desiredZoom - camZoom) * 0.1;
+
+    const halfViewW = (CANVAS_W * 0.5) / camZoom;
+    let desiredCamX = (p1.x + p2.x) * 0.5;
+    if (halfViewW * 2 >= WORLD_W) {
+      desiredCamX = WORLD_W * 0.5;
+    } else {
+      desiredCamX = Math.max(halfViewW, Math.min(WORLD_W - halfViewW, desiredCamX));
+    }
+    camX += (desiredCamX - camX) * 0.14;
+
     fx.update();
     syncHud();
   }
@@ -561,11 +588,11 @@ window.StickFight = window.StickFight || {};
     ui.p1HpDrain.style.width = `${p1Pct}%`;
     ui.p1HpText.textContent = `${Math.ceil(p1.hp)} / ${p1.maxHp} HP`;
     ui.p1Energy.style.width = `${(p1.energy / p1.maxEnergy) * 100}%`;
-    ui.p1Energy.classList.toggle('ready', p1.charDef.capabilities.expandDomain && p1.energy >= 85 && !p1.techniqueBurnout);
+    ui.p1Energy.classList.toggle('ready', p1.charDef.capabilities.expandDomain && p1.energy >= 45 && !p1.techniqueBurnout);
     ui.p1Energy.classList.toggle('danger', p1.energy <= 15 || p1.techniqueBurnout);
     ui.p1EnergyText.textContent = p1.techniqueBurnout
       ? 'QUEIMADA!'
-      : (p1.energy <= 15 ? `PERIGO ${Math.ceil(p1.energy)}` : (p1.charDef.capabilities.expandDomain && p1.energy >= 85 ? 'EXPANSÃO!' : `CE ${Math.floor(p1.energy)}`));
+      : (p1.energy <= 15 ? `PERIGO ${Math.ceil(p1.energy)}` : (domains.hasActiveDomain(p1) ? `DOM ${Math.floor(p1.energy)}` : `CE ${Math.floor(p1.energy)}`));
     ui.p1Reserve.textContent = `RES ${Math.floor(p1.reserveEnergy)} · BF ${p1Bf}%`;
     ui.p1Reserve.classList.toggle('empty', p1.reserveEnergy <= 0);
     updateStatusPill(ui.p1Status, p1);
@@ -576,11 +603,11 @@ window.StickFight = window.StickFight || {};
     ui.p2HpDrain.style.width = `${p2Pct}%`;
     ui.p2HpText.textContent = `${Math.ceil(p2.hp)} / ${p2.maxHp} HP`;
     ui.p2Energy.style.width = `${(p2.energy / p2.maxEnergy) * 100}%`;
-    ui.p2Energy.classList.toggle('ready', p2.charDef.capabilities.expandDomain && p2.energy >= 85 && !p2.techniqueBurnout);
+    ui.p2Energy.classList.toggle('ready', p2.charDef.capabilities.expandDomain && p2.energy >= 45 && !p2.techniqueBurnout);
     ui.p2Energy.classList.toggle('danger', p2.energy <= 15 || p2.techniqueBurnout);
     ui.p2EnergyText.textContent = p2.techniqueBurnout
       ? 'QUEIMADA!'
-      : (p2.energy <= 15 ? `PERIGO ${Math.ceil(p2.energy)}` : (p2.charDef.capabilities.expandDomain && p2.energy >= 85 ? 'EXPANSÃO!' : `CE ${Math.floor(p2.energy)}`));
+      : (p2.energy <= 15 ? `PERIGO ${Math.ceil(p2.energy)}` : (domains.hasActiveDomain(p2) ? `DOM ${Math.floor(p2.energy)}` : `CE ${Math.floor(p2.energy)}`));
     ui.p2Reserve.textContent = `RES ${Math.floor(p2.reserveEnergy)} · BF ${p2Bf}%`;
     ui.p2Reserve.classList.toggle('empty', p2.reserveEnergy <= 0);
     updateStatusPill(ui.p2Status, p2);
@@ -602,71 +629,86 @@ window.StickFight = window.StickFight || {};
     }
   }
 
-  function drawStage() {
-    if (domains.drawStage(ctx, CANVAS_W, CANVAS_H, GROUND_Y)) {
-      return;
-    }
-
-    const sky = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
-    sky.addColorStop(0, '#121622');
+  function drawBaseWorldStage() {
+    // Wide 2600px urban night arena sky
+    const sky = ctx.createLinearGradient(0, -400, 0, GROUND_Y);
+    sky.addColorStop(0, '#0d111b');
     sky.addColorStop(0.65, '#191f2f');
     sky.addColorStop(1, '#232a3e');
     ctx.fillStyle = sky;
-    ctx.fillRect(0, 0, CANVAS_W, GROUND_Y);
+    ctx.fillRect(-600, -600, WORLD_W + 1200, GROUND_Y + 600);
 
-    const glow = ctx.createRadialGradient(CANVAS_W * 0.5, 220, 20, CANVAS_W * 0.5, 220, 340);
-    glow.addColorStop(0, 'rgba(245, 158, 11, 0.10)');
-    glow.addColorStop(1, 'rgba(245, 158, 11, 0)');
-    ctx.fillStyle = glow;
-    ctx.fillRect(0, 0, CANVAS_W, GROUND_Y);
-
-    ctx.fillStyle = 'rgba(10, 13, 20, 0.42)';
-    const pillars = [120, 340, 760, 980];
-    for (const px of pillars) {
-      ctx.fillRect(px - 16, 40, 32, GROUND_Y - 40);
+    // Distant city buildings / dojo silhouettes across 2600px
+    ctx.fillStyle = 'rgba(10, 13, 22, 0.55)';
+    for (let x = 60; x < WORLD_W; x += 190) {
+      const bh = 140 + ((x * 37) % 190);
+      const bw = 95 + ((x * 13) % 65);
+      ctx.fillRect(x, GROUND_Y - bh, bw, bh);
     }
 
+    // Horizon molding
     ctx.fillStyle = '#121621';
-    ctx.fillRect(0, GROUND_Y - 22, CANVAS_W, 22);
+    ctx.fillRect(-600, GROUND_Y - 22, WORLD_W + 1200, 22);
 
-    const floor = ctx.createLinearGradient(0, GROUND_Y, 0, CANVAS_H);
+    // Asphalt / dojo street floor
+    const floor = ctx.createLinearGradient(0, GROUND_Y, 0, GROUND_Y + 320);
     floor.addColorStop(0, '#262e42');
-    floor.addColorStop(1, '#141824');
+    floor.addColorStop(1, '#111520');
     ctx.fillStyle = floor;
-    ctx.fillRect(0, GROUND_Y, CANVAS_W, CANVAS_H - GROUND_Y);
+    ctx.fillRect(-600, GROUND_Y, WORLD_W + 1200, 400);
 
-    ctx.strokeStyle = 'rgba(148, 163, 184, 0.14)';
-    ctx.lineWidth = 1;
-    const centerX = CANVAS_W * 0.5;
-    for (let x = -500; x <= 500; x += 100) {
+    // Distance markers along the 2600px floor
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.16)';
+    ctx.lineWidth = 1.5;
+    for (let x = 100; x <= WORLD_W - 100; x += 150) {
       ctx.beginPath();
-      ctx.moveTo(centerX + x, GROUND_Y);
-      ctx.lineTo(centerX + x * 1.45, CANVAS_H);
+      ctx.moveTo(x, GROUND_Y);
+      ctx.lineTo(x + (x - WORLD_W * 0.5) * 0.14, GROUND_Y + 140);
       ctx.stroke();
     }
 
     ctx.strokeStyle = 'rgba(226, 232, 240, 0.35)';
-    ctx.lineWidth = 2;
+    ctx.lineWidth = 2.5;
     ctx.beginPath();
-    ctx.moveTo(0, GROUND_Y);
-    ctx.lineTo(CANVAS_W, GROUND_Y);
+    ctx.moveTo(-600, GROUND_Y);
+    ctx.lineTo(WORLD_W + 600, GROUND_Y);
     ctx.stroke();
 
-    ctx.fillStyle = 'rgba(245, 158, 11, 0.35)';
-    ctx.fillRect(STAGE_LEFT - 3, GROUND_Y - 10, 6, 10);
-    ctx.fillRect(STAGE_RIGHT - 3, GROUND_Y - 10, 6, 10);
+    // Arena edge wall markers
+    ctx.fillStyle = 'rgba(245, 158, 11, 0.55)';
+    ctx.fillRect(STAGE_LEFT - 4, GROUND_Y - 120, 8, 120);
+    ctx.fillRect(STAGE_RIGHT - 4, GROUND_Y - 120, 8, 120);
   }
 
   function render() {
     ctx.save();
+    ctx.fillStyle = '#0a0d14';
+    ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
 
+    // Screen shake
     if (shakeMag > 0) {
       const sx = (Math.random() - 0.5) * shakeMag * 2;
       const sy = (Math.random() - 0.5) * shakeMag * 2;
       ctx.translate(sx, sy);
     }
 
-    drawStage();
+    // Apply dynamic camera transform anchored at ground horizon!
+    ctx.save();
+    const anchorY = GROUND_Y;
+    ctx.translate(CANVAS_W * 0.5, anchorY);
+    ctx.scale(camZoom, camZoom);
+    ctx.translate(-camX, -anchorY);
+
+    // Draw base stage unless replaced by a Closed Domain / Clash
+    const replacedSky = domains.hasAny() && (domains.isClashing() || !domains.getDominantEntry().isOpen);
+    if (!replacedSky) {
+      drawBaseWorldStage();
+    }
+    domains.drawWorldStage(ctx, WORLD_W, CANVAS_H, GROUND_Y);
+
+    // Draw destructible Cars & Rocks
+    obstacles.draw(ctx);
+
     summons.draw(ctx, showHitboxes);
 
     if (p1.state === 'ATTACK' && p2.state !== 'ATTACK') {
@@ -679,6 +721,10 @@ window.StickFight = window.StickFight || {};
 
     projectiles.draw(ctx);
     fx.draw(ctx);
+    ctx.restore();
+
+    // Screen-space Domain HUD banner/integrity bars
+    domains.drawHudOverlay(ctx, CANVAS_W, CANVAS_H);
     ctx.restore();
   }
 
