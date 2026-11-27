@@ -203,7 +203,7 @@ window.StickFight = window.StickFight || {};
     p2Dots.forEach((d, i) => d.classList.toggle('won', i < p2.roundsWon));
   }
 
-  // P1: Left side of keyboard (WASD + F/G/H + R/T/C/V/Q + Left Shift)
+  // P1: Left side of keyboard (WASD + F/G/H + R/T/C/V/Q/X + Left Shift)
   function readP1Input() {
     return {
       left: Boolean(keys.KeyA),
@@ -219,6 +219,7 @@ window.StickFight = window.StickFight || {};
       domainShield: Boolean(keys.KeyC),
       domainExpand: Boolean(keys.KeyV),
       useReserve: Boolean(keys.KeyQ),
+      heal: Boolean(keys.KeyX),
     };
   }
 
@@ -238,6 +239,7 @@ window.StickFight = window.StickFight || {};
       domainShield: Boolean(keys.Numpad6),
       domainExpand: Boolean(keys.NumpadAdd || keys.Numpad9 || keys.NumpadEnter),
       useReserve: Boolean(keys.Numpad7),
+      heal: Boolean(keys.Numpad8),
     };
   }
 
@@ -277,7 +279,6 @@ window.StickFight = window.StickFight || {};
       owner,
       framesLeft: DOMAIN_DURATION,
       maxFrames: DOMAIN_DURATION,
-      strikeTimer: 55,
     };
     hitstopFrames = 22;
     shakeMag = 14;
@@ -293,39 +294,6 @@ window.StickFight = window.StickFight || {};
   function updateActiveDomain() {
     if (!activeDomain) return;
     activeDomain.framesLeft--;
-    activeDomain.strikeTimer--;
-
-    const owner = activeDomain.owner;
-    const victim = owner === p1 ? p2 : p1;
-
-    // Periodic Sure-Hit Domain Strike (guaranteed hit unless victim holds Simple Domain Shield!)
-    if (activeDomain.strikeTimer <= 0 && roundPhase === 'FIGHT' && victim.state !== 'KO') {
-      activeDomain.strikeTimer = 72;
-      const strikeData = {
-        damage: 8,
-        hitstun: 14,
-        blockstun: 10,
-        hitstop: 5,
-        knockbackX: 4.0,
-        knockbackY: -2.0,
-        heavy: false,
-        hitLevel: 'mid',
-        isDomainStrike: true,
-      };
-      const res = victim.receiveHit(strikeData, owner, fx, true);
-      fx.spawnMagicExplosion(
-        victim.x,
-        victim.y - 68,
-        owner.id === 'p1' ? '#38bdf8' : '#f43f5e',
-        '#ffffff'
-      );
-      if (res) {
-        hitstopFrames = Math.max(hitstopFrames, res.hitstop);
-        shakeMag = Math.max(shakeMag, res.shake);
-        if (victim === p2) trainingRegenDelay = 90;
-      }
-    }
-
     if (activeDomain.framesLeft <= 0) {
       activeDomain = null;
     }
@@ -516,14 +484,19 @@ window.StickFight = window.StickFight || {};
     const p1Pct = Math.max(0, (p1.hp / p1.maxHp) * 100);
     const p2Pct = Math.max(0, (p2.hp / p2.maxHp) * 100);
 
+    const p1Bf = Math.round(p1.getBlackFlashChance(false) * 100);
+    const p2Bf = Math.round(p2.getBlackFlashChance(false) * 100);
+
     ui.p1Hp.style.width = `${p1Pct}%`;
     ui.p1HpDrain.style.width = `${p1Pct}%`;
     ui.p1HpText.textContent = `${Math.ceil(p1.hp)} / ${p1.maxHp} HP`;
     ui.p1Energy.style.width = `${(p1.energy / p1.maxEnergy) * 100}%`;
-    ui.p1Energy.classList.toggle('ready', p1.energy >= 85);
-    ui.p1Energy.classList.toggle('danger', p1.energy <= 15);
-    ui.p1EnergyText.textContent = p1.energy <= 15 ? `PERIGO ${Math.ceil(p1.energy)}` : (p1.energy >= 85 ? 'EXPANSÃO!' : `CE ${Math.floor(p1.energy)}`);
-    ui.p1Reserve.textContent = `RES ${Math.floor(p1.reserveEnergy)}`;
+    ui.p1Energy.classList.toggle('ready', p1.energy >= 85 && !p1.techniqueBurnout);
+    ui.p1Energy.classList.toggle('danger', p1.energy <= 15 || p1.techniqueBurnout);
+    ui.p1EnergyText.textContent = p1.techniqueBurnout
+      ? 'QUEIMADA!'
+      : (p1.energy <= 15 ? `PERIGO ${Math.ceil(p1.energy)}` : (p1.energy >= 85 ? 'EXPANSÃO!' : `CE ${Math.floor(p1.energy)}`));
+    ui.p1Reserve.textContent = `RES ${Math.floor(p1.reserveEnergy)} · BF ${p1Bf}%`;
     ui.p1Reserve.classList.toggle('empty', p1.reserveEnergy <= 0);
     ui.p1Stamina.style.width = `${(p1.stamina / p1.maxStamina) * 100}%`;
     ui.p1State.textContent = p1.currentMove ? p1.currentMove.name : p1.state;
@@ -532,10 +505,12 @@ window.StickFight = window.StickFight || {};
     ui.p2HpDrain.style.width = `${p2Pct}%`;
     ui.p2HpText.textContent = `${Math.ceil(p2.hp)} / ${p2.maxHp} HP`;
     ui.p2Energy.style.width = `${(p2.energy / p2.maxEnergy) * 100}%`;
-    ui.p2Energy.classList.toggle('ready', p2.energy >= 85);
-    ui.p2Energy.classList.toggle('danger', p2.energy <= 15);
-    ui.p2EnergyText.textContent = p2.energy <= 15 ? `PERIGO ${Math.ceil(p2.energy)}` : (p2.energy >= 85 ? 'EXPANSÃO!' : `CE ${Math.floor(p2.energy)}`);
-    ui.p2Reserve.textContent = `RES ${Math.floor(p2.reserveEnergy)}`;
+    ui.p2Energy.classList.toggle('ready', p2.energy >= 85 && !p2.techniqueBurnout);
+    ui.p2Energy.classList.toggle('danger', p2.energy <= 15 || p2.techniqueBurnout);
+    ui.p2EnergyText.textContent = p2.techniqueBurnout
+      ? 'QUEIMADA!'
+      : (p2.energy <= 15 ? `PERIGO ${Math.ceil(p2.energy)}` : (p2.energy >= 85 ? 'EXPANSÃO!' : `CE ${Math.floor(p2.energy)}`));
+    ui.p2Reserve.textContent = `RES ${Math.floor(p2.reserveEnergy)} · BF ${p2Bf}%`;
     ui.p2Reserve.classList.toggle('empty', p2.reserveEnergy <= 0);
     ui.p2Stamina.style.width = `${(p2.stamina / p2.maxStamina) * 100}%`;
     ui.p2State.textContent = p2.currentMove ? p2.currentMove.name : p2.state;

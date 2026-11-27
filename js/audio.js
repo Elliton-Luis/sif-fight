@@ -329,6 +329,26 @@ window.StickFight = window.StickFight || {};
       src.start(now);
       src.stop(now + dur);
     },
+
+    heal() {
+      const c = ensureContext();
+      if (!c) return;
+      const now = c.currentTime;
+
+      const osc = c.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(520, now);
+      osc.frequency.exponentialRampToValueAtTime(1040, now + 0.22);
+
+      const gain = c.createGain();
+      gain.gain.setValueAtTime(0.16, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+
+      osc.connect(gain);
+      gain.connect(c.destination);
+      osc.start(now);
+      osc.stop(now + 0.26);
+    },
   };
 
   SF.Sound = Sound;

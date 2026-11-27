@@ -15,14 +15,20 @@ window.StickFight = window.StickFight || {};
 
   // Jujutsu / Cursed Energy tuning
   const ENERGY_SURVIVAL_REGEN = 0.095; // ~5.7 energy/sec just by surviving
+  const ENERGY_DOMAIN_REGEN = 0.24;    // Faster CE regen inside your own Domain Expansion so you can cast sure-hit spells
   const DOMAIN_SHIELD_DRAIN = 0.26;    // Moderate drain (~15.6/sec) for Simple Domain
   const DOMAIN_SHIELD_HIT_COST = 8;    // Energy consumed when nullifying a sure-hit / ranged spell
   const SIMPLE_DOMAIN_RADIUS = 115;    // Visual & functional radius of Simple Domain
   const DOMAIN_EXPANSION_REQ = 85;     // Minimum CE required to expand domain
   const DOMAIN_EXPANSION_COST = 80;    // Leaves 5 CE at minimum (high risk of exhaustion!)
+  const MAX_SAFE_DOMAINS = 2;          // Using more than 2 domains causes Brain Burnout!
+  const BURNOUT_DAMAGE = 18;           // Self-damage on 3rd+ domain overload
+  const HEAL_ENERGY_COST = 20;         // Reverse Cursed Technique (Cura) CE cost
+  const HEAL_HP_AMOUNT = 16;           // HP restored per Cura
+  const HEAL_COOLDOWN = 48;            // Cooldown frames for Cura
   const RESERVE_CHUNK = 25;            // Amount pulled per Reserve Energy activation
-  const KOKUSEN_BASE_CHANCE = 0.12;    // 12% lucky chance on melee hits
-  const KOKUSEN_HEAVY_CHANCE = 0.18;   // 18% on heavy hits or 3+ combo
+  const KOKUSEN_BASE_CHANCE = 0.08;    // 8% base chance; increases continuously while untouched!
+  const KOKUSEN_MAX_CHANCE = 0.65;     // Cap at 65%
 
   class Fighter {
     constructor(config) {
@@ -60,7 +66,11 @@ window.StickFight = window.StickFight || {};
       this.reserveEnergy = this.maxReserve;
       this.exhausted = false;
       this.magicCooldown = 0;
+      this.healCooldown = 0;
       this.shieldBreakStun = 0;
+      this.domainsUsed = 0;
+      this.techniqueBurnout = false;
+      this.blackFlashBonus = 0; // Grows continuously while not taking a hit!
 
       this.state = 'IDLE';
       this.stateFrame = 0;
@@ -102,6 +112,7 @@ window.StickFight = window.StickFight || {};
         domainShield: false,
         domainExpand: false,
         useReserve: false,
+        heal: false,
       };
       this.prevInput = Object.assign({}, this.input);
       this.buffer = {
@@ -114,6 +125,7 @@ window.StickFight = window.StickFight || {};
         magicFire: 0,
         domainExpand: 0,
         useReserve: 0,
+        heal: 0,
       };
 
       this.pose = SF.Poses.clonePose(SF.Poses.LIBRARY.idle);
@@ -139,6 +151,68 @@ window.StickFight = window.StickFight || {};
       if (this.input.magicFire && !this.prevInput.magicFire) this.buffer.magicFire = BUFFER_WINDOW;
       if (this.input.domainExpand && !this.prevInput.domainExpand) this.buffer.domainExpand = BUFFER_WINDOW;
       if (this.input.useReserve && !this.prevInput.useReserve) this.buffer.useReserve = BUFFER_WINDOW;
+      if (this.input.heal && !this.prevInput.heal) this.buffer.heal = BUFFER_WINDOW;
+    }
+
+    getBlackFlashChance(heavy = false) {
+      const heavyBoost = heavy ? 0.05 : 0;
+      return Math.min(KOKUSEN_MAX_CHANCE, KOKUSEN_BASE_CHANCE + this.blackFlashBonus + heavyBoost);
+    }
+
+    triggerHeal(fx) {
+      if (this.healCooldown > 0 || this.state === 'KO') return false;
+      if (this.energy < HEAL_ENERGY_COST) {
+        fx.spawnText(this.x, this.y - 134, `SEM CE (${HEAL_ENERGY_COST})`, '#4ade80');
+        return false;
+      }
+      if (this.hp >= this.maxHp && !this.techniqueBurnout) return false;
+
+      this.energy = Math.max(0, this.energy - HEAL_ENERGY_COST);
+      this.healCooldown = HEAL_COOLDOWN;
+
+      if (this.energy <= 0) {
+        this.triggerExhaustionKO(fx);
+        return true;
+      }
+
+      const oldHp = this.hp;
+      this.hp = Math.min(this.maxHp, this.hp + HEAL_HP_AMOUNT);
+      const healed = Math.round(this.hp - oldHp);
+
+      SF.Sound.heal();
+      fx.spawnMagicExplosion(this.x, this.y - 68, '#22c55e', '#bbf7d0');
+
+      if (this.techniqueBurnout) {
+        this.techniqueBurnout = false;
+        this.domainsUsed = 0;
+        fx.spawnText(this.x, this.y - 142, 'TÉCNICA CURADA!', '#4ade80');
+      } else {
+        fx.spawnText(this.x, this.y - 138, `+${healed} CURA`, '#4ade80');
+      }
+      return true;
+    }
+
+    triggerDomainBurnout(fx) {
+      this.techniqueBurnout = true;
+      this.hp = Math.max(0, this.hp - BURNOUT_DAMAGE);
+      this.currentMove = null;
+      this.moveName = null;
+      this.vx = -this.facing * 4.5;
+      SF.Sound.shieldBreak();
+      fx.spawnMagicExplosion(this.x, this.y - 96, '#dc2626', '#09090b');
+      fx.spawnText(this.x, this.y - 144, 'SOBRECARGA! SÓ CURA!', '#ef4444');
+
+      if (this.hp <= 0) {
+        this.state = 'KO';
+        this.stateFrame = 0;
+        this.vy = -6.5;
+        this.grounded = false;
+        SF.Sound.ko();
+      } else {
+        this.state = 'HITSTUN';
+        this.stateFrame = 0;
+        this.hitstunFrames = 26;
+      }
     }
 
     triggerReserveEnergy(fx) {
@@ -232,6 +306,10 @@ window.StickFight = window.StickFight || {};
       if (!move) return false;
 
       if (move.isMagic) {
+        if (this.techniqueBurnout) {
+          fx.spawnText(this.x, this.y - 134, 'TÉCNICA QUEIMADA!', '#ef4444');
+          return false;
+        }
         if (this.magicCooldown > 0 || this.energy < move.energyCost) {
           return false;
         }
@@ -307,6 +385,7 @@ window.StickFight = window.StickFight || {};
 
       if (this.invulnFrames > 0) this.invulnFrames--;
       if (this.magicCooldown > 0) this.magicCooldown--;
+      if (this.healCooldown > 0) this.healCooldown--;
       if (this.comboTimer > 0) {
         this.comboTimer--;
         if (this.comboTimer === 0) this.comboDone = 0;
@@ -316,15 +395,27 @@ window.StickFight = window.StickFight || {};
         this.stamina = Math.min(this.maxStamina, this.stamina + 0.45);
       }
 
-      // Passive Cursed Energy regeneration from survival time!
-      if (allowControl && this.state !== 'KO' && this.state !== 'DOMAIN_SHIELD' && !hasActiveDomain) {
-        this.energy = Math.min(this.maxEnergy, this.energy + ENERGY_SURVIVAL_REGEN);
+      // Passive Cursed Energy regeneration from survival time (boosted inside own Domain so sure-hit spells can be cast!)
+      if (allowControl && this.state !== 'KO' && this.state !== 'DOMAIN_SHIELD') {
+        const regen = hasActiveDomain ? ENERGY_DOMAIN_REGEN : ENERGY_SURVIVAL_REGEN;
+        this.energy = Math.min(this.maxEnergy, this.energy + regen);
       }
 
-      // Allow pulling from Reserve Energy at any alive moment (even inside Simple Domain!)
+      // Black Flash chance rises steadily while untouched!
+      if (allowControl && this.state !== 'KO' && this.state !== 'HITSTUN' && this.state !== 'KNOCKDOWN') {
+        this.blackFlashBonus = Math.min(KOKUSEN_MAX_CHANCE - KOKUSEN_BASE_CHANCE, this.blackFlashBonus + 0.00028);
+      }
+
+      // Allow pulling from Reserve Energy at any alive moment
       if (allowControl && this.state !== 'KO' && this.buffer.useReserve > 0) {
         this.buffer.useReserve = 0;
         this.triggerReserveEnergy(fx);
+      }
+
+      // Allow Reverse Cursed Technique (Cura) when able to act (works even during Technique Burnout!)
+      if (allowControl && this.grounded && this.canAct() && this.buffer.heal > 0) {
+        this.buffer.heal = 0;
+        this.triggerHeal(fx);
       }
 
       this.stateFrame++;
@@ -462,8 +553,15 @@ window.StickFight = window.StickFight || {};
       // Domain Expansion check (highest priority when ready)
       if (this.grounded && this.buffer.domainExpand > 0) {
         this.buffer.domainExpand = 0;
-        if (this.energy >= DOMAIN_EXPANSION_REQ) {
+        if (this.techniqueBurnout) {
+          fx.spawnText(this.x, this.y - 134, 'TÉCNICA QUEIMADA!', '#ef4444');
+        } else if (this.domainsUsed >= MAX_SAFE_DOMAINS) {
+          // Using more than 2 domains causes Brain Burnout: takes damage & disables all cursed techniques until healed!
+          this.triggerDomainBurnout(fx);
+          return;
+        } else if (this.energy >= DOMAIN_EXPANSION_REQ) {
           this.energy = Math.max(0, this.energy - DOMAIN_EXPANSION_COST);
+          this.domainsUsed++;
           this.wantsDomainExpansion = true;
           return;
         } else {
@@ -471,8 +569,8 @@ window.StickFight = window.StickFight || {};
         }
       }
 
-      // Simple Domain Shield (hold button while grounded)
-      if (this.grounded && this.input.domainShield && this.energy >= 8) {
+      // Simple Domain Shield (disabled during Technique Burnout!)
+      if (this.grounded && this.input.domainShield && !this.techniqueBurnout && this.energy >= 8) {
         this.state = 'DOMAIN_SHIELD';
         this.stateFrame = 0;
         this.vx *= 0.4;
@@ -740,7 +838,8 @@ window.StickFight = window.StickFight || {};
         return { blocked: true, hitstop: Math.max(3, hitData.hitstop - 2), shake: 3 };
       }
 
-      // 3. Clean Hit!
+      // 3. Clean Hit! Taking a hit resets the victim's Black Flash focus streak!
+      this.blackFlashBonus = 0;
       const isCounter = this.state === 'ATTACK' && this.currentMove && this.stateFrame < this.currentMove.startup;
 
       // Increment combo FIRST so escalating combo multiplier scales each consecutive hit UP!
@@ -750,12 +849,14 @@ window.StickFight = window.StickFight || {};
       const comboMult = attacker.getComboMultiplier();
 
       // Lucky Kokusen (Black Flash) on melee hits -> 2.5x damage!
+      // Chance grows continuously while attacker hasn't taken a hit (+ bonus per clean melee hit).
       let isKokusen = false;
       if (!hitData.isMagic && !hitData.isDomainStrike) {
-        const chance = (hitData.heavy || attacker.comboDone >= 3) ? KOKUSEN_HEAVY_CHANCE : KOKUSEN_BASE_CHANCE;
+        const chance = attacker.getBlackFlashChance(Boolean(hitData.heavy));
         if (Math.random() < chance) {
           isKokusen = true;
         }
+        attacker.blackFlashBonus = Math.min(KOKUSEN_MAX_CHANCE - KOKUSEN_BASE_CHANCE, attacker.blackFlashBonus + 0.04);
       }
 
       let dmg = hitData.damage * comboMult;

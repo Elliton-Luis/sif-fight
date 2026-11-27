@@ -50,19 +50,16 @@ window.StickFight = window.StickFight || {};
 
         const target = pr.owner === p1 ? p2 : p1;
 
-        // During Domain Expansion (Sure-Hit), projectiles home in on the opponent!
+        // During Domain Expansion (Sure-Hit), magic spells lock straight onto the opponent!
         if (pr.sureHit && target.state !== 'KO') {
           const tx = target.x;
           const ty = target.y - 68;
           const dx = tx - pr.x;
           const dy = ty - pr.y;
           const dist = Math.hypot(dx, dy) || 1;
-          const speed = Math.hypot(pr.vx, pr.vy) || 11;
-          pr.vx += (dx / dist) * 1.4;
-          pr.vy += (dy / dist) * 1.4;
-          const newSpd = Math.hypot(pr.vx, pr.vy) || 1;
-          pr.vx = (pr.vx / newSpd) * speed;
-          pr.vy = (pr.vy / newSpd) * speed;
+          const speed = Math.max(15, Math.hypot(pr.vx, pr.vy));
+          pr.vx = (dx / dist) * speed;
+          pr.vy = (dy / dist) * speed;
         }
 
         pr.x += pr.vx;

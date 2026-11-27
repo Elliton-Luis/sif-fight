@@ -29,6 +29,7 @@ window.StickFight = window.StickFight || {};
         domainShield: false,
         domainExpand: false,
         useReserve: false,
+        heal: false,
       };
 
       if (mode === 'training') {
@@ -40,13 +41,21 @@ window.StickFight = window.StickFight || {};
         out.useReserve = true;
       }
 
+      // Use Reverse Cursed Technique (Cura) if burnt out or low HP with safe energy
+      if (me.grounded && me.canAct() && me.healCooldown <= 0 && me.energy >= 36) {
+        if (me.techniqueBurnout || (me.hp < 45 && Math.random() < 0.04)) {
+          out.heal = true;
+          return out;
+        }
+      }
+
       const dx = foe.x - me.x;
       const dist = Math.abs(dx);
       const fwdKey = dx >= 0 ? 'right' : 'left';
       const backKey = dx >= 0 ? 'left' : 'right';
 
-      // Trigger Domain Expansion when energy >= 85 and in neutral!
-      if (me.energy >= 85 && me.grounded && me.canAct() && Math.random() < 0.03) {
+      // Trigger Domain Expansion when energy >= 85, not burnt out, and haven't exceeded 2 safe domains!
+      if (!me.techniqueBurnout && me.domainsUsed < 2 && me.energy >= 85 && me.grounded && me.canAct() && Math.random() < 0.03) {
         out.domainExpand = true;
         return out;
       }
