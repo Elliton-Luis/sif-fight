@@ -433,8 +433,8 @@ window.StickFight = window.StickFight || {};
         this.triggerReserveEnergy(fx);
       }
 
-      // Allow Reverse Cursed Technique (Cura) when able to act (works even during Technique Burnout!)
-      if (allowControl && this.grounded && this.canAct() && this.buffer.heal > 0) {
+      // Allow Reverse Cursed Technique (Cura) when able to act (ground or air, even during Technique Burnout!)
+      if (allowControl && this.canAct() && this.buffer.heal > 0) {
         this.buffer.heal = 0;
         this.triggerHeal(fx);
       }
@@ -521,7 +521,13 @@ window.StickFight = window.StickFight || {};
       }
 
       if (!this.grounded) {
-        this.vy += GRAVITY;
+        // Brief hang-time while casting magic in mid-air so aerial techniques feel smooth & cinematic!
+        if (this.state === 'ATTACK' && this.currentMove && this.currentMove.isMagic) {
+          this.vy = Math.min(this.vy + GRAVITY * 0.22, 2.2);
+          this.vx *= 0.9;
+        } else {
+          this.vy += GRAVITY;
+        }
       }
 
       this.x += this.vx;
@@ -570,8 +576,8 @@ window.StickFight = window.StickFight || {};
     }
 
     updateNeutral(fx) {
-      // Domain Expansion check (highest priority when ready)
-      if (this.grounded && this.buffer.domainExpand > 0) {
+      // Domain Expansion check (works on ground or mid-air!)
+      if (this.buffer.domainExpand > 0) {
         this.buffer.domainExpand = 0;
         if (this.techniqueBurnout) {
           fx.spawnText(this.x, this.y - 134, 'TÉCNICA QUEIMADA!', '#ef4444');
@@ -626,17 +632,17 @@ window.StickFight = window.StickFight || {};
     }
 
     tryBufferedAttack(fx) {
-      if (this.grounded) {
-        // Character's exclusive spells (Gogo: Bola Azul & Vermelho | Subuxa: Corte Foice & Flecha de Fogo)
-        if (this.buffer.magic2 > 0) {
-          this.buffer.magic2 = 0;
-          return this.startMove(this.secondarySpell, fx);
-        }
-        if (this.buffer.magic > 0) {
-          this.buffer.magic = 0;
-          return this.startMove(this.signatureSpell, fx);
-        }
+      // Character's exclusive cursed techniques work BOTH on ground and in mid-air!
+      if (this.buffer.magic2 > 0) {
+        this.buffer.magic2 = 0;
+        return this.startMove(this.secondarySpell, fx);
+      }
+      if (this.buffer.magic > 0) {
+        this.buffer.magic = 0;
+        return this.startMove(this.signatureSpell, fx);
+      }
 
+      if (this.grounded) {
         if (this.buffer.special > 0) {
           this.buffer.special = 0;
           if (this.input.down) return this.startMove('doubleSweep', fx);
