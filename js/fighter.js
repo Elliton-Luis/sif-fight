@@ -858,28 +858,30 @@ window.StickFight = window.StickFight || {};
       const hitX = (this.x + attacker.x) * 0.5;
       const hitY = this.y + (hitData.hitLevel === 'low' ? -28 : -84);
 
-      // 1. Simple Domain: passable barrier that nullifies Domain Sure-Hits & ranged magic from outside,
-      //    but the opponent CAN step inside the circle and land melee hits!
-      //    (Subuxa's World Cutting Slash cuts space itself and pierces Simple Domain!)
-      if (this.isDomainShielding() && !hitData.piercesSimpleDomain) {
+      // 1. Simple Domain: passable barrier that nullifies Domain Sure-Hits & ranged magic from outside.
+      //    Blocking an Ultimate (Vazio Roxo / Corte do Mundo) drains a MASSIVE 55 CE!
+      if (this.isDomainShielding()) {
         const attackerInside = Math.abs(attacker.x - this.x) < SIMPLE_DOMAIN_RADIUS;
         const blocksThisHit =
+          Boolean(hitData.isUltimate) ||
           Boolean(hitData.isDomainStrike) ||
           (Boolean(hitData.isMagic) && !attackerInside);
 
         if (blocksThisHit) {
-          this.energy = Math.max(0, this.energy - DOMAIN_SHIELD_HIT_COST);
+          const drain = hitData.isUltimate ? 55 : DOMAIN_SHIELD_HIT_COST;
+          this.energy = Math.max(0, this.energy - drain);
           SF.Sound.block();
           fx.spawnBlockSpark(hitX, hitY, attacker.facing);
 
           if (this.energy <= 0) {
             this.triggerExhaustionKO(fx);
+          } else if (hitData.isUltimate) {
+            fx.spawnText(this.x, this.y - 138, 'DOMÍNIO RESISTIU! (-55 CE)', '#c084fc');
           } else {
             fx.spawnText(this.x, this.y - 134, 'DOMÍNIO SIMPLES!', '#c084fc');
           }
-          return { blocked: true, hitstop: 4, shake: 3 };
+          return { blocked: true, hitstop: hitData.isUltimate ? 12 : 4, shake: hitData.isUltimate ? 10 : 3 };
         }
-        // Otherwise: attacker stepped inside the Simple Domain — melee/close hit goes right through!
       }
 
       // 2. Normal directional block (bypassed by Domain Expansion Sure-Hit!)
