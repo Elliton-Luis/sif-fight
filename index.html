@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>STICK FIGHT — Combate 2D</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="game-shell">
+    <!-- Top Bar: Mode & Tools -->
+    <header class="top-bar">
+      <div class="brand">
+        <span class="brand-accent">STICK</span>FIGHT
+        <span class="badge">60 FPS FRAME DATA</span>
+      </div>
+      <div class="toolbar">
+        <div class="mode-group" role="group" aria-label="Modo de jogo">
+          <button class="btn mode-btn active" data-mode="cpu">1P vs CPU</button>
+          <button class="btn mode-btn" data-mode="training">Treino</button>
+          <button class="btn mode-btn" data-mode="pvp">2P Local</button>
+        </div>
+        <button class="btn" id="btn-hitboxes" title="Mostrar Hitboxes e Frame Data (F1)">Hitboxes [F1]</button>
+        <button class="btn" id="btn-sound" title="Ligar/Desligar Som (M)">Som: ON</button>
+        <button class="btn btn-accent" id="btn-reset" title="Reiniciar Round (R)">Reiniciar [R]</button>
+      </div>
+    </header>
+
+    <!-- Main Arena Wrapper -->
+    <main class="arena-wrap">
+      <!-- Fighting Game HUD -->
+      <div class="hud">
+        <!-- Player 1 -->
+        <div class="hud-fighter hud-p1">
+          <div class="hud-meta">
+            <span class="fighter-name p1-color">P1 — KENJI</span>
+            <div class="rounds" id="p1-rounds">
+              <span class="round-dot"></span>
+              <span class="round-dot"></span>
+            </div>
+          </div>
+          <div class="hp-track">
+            <div class="hp-drain" id="p1-hp-drain"></div>
+            <div class="hp-fill p1-hp" id="p1-hp"></div>
+          </div>
+          <div class="sub-bars">
+            <div class="stamina-track" title="Energia de Dash / Esquiva">
+              <div class="stamina-fill" id="p1-stamina"></div>
+            </div>
+            <span class="state-pill" id="p1-state">IDLE</span>
+          </div>
+          <div class="combo-box" id="p1-combo">
+            <span class="combo-num">0</span>
+            <span class="combo-label">HITS</span>
+          </div>
+        </div>
+
+        <!-- Center Timer -->
+        <div class="hud-center">
+          <div class="round-label" id="round-label">ROUND 1</div>
+          <div class="timer" id="timer">99</div>
+        </div>
+
+        <!-- Player 2 -->
+        <div class="hud-fighter hud-p2">
+          <div class="hud-meta">
+            <div class="rounds" id="p2-rounds">
+              <span class="round-dot"></span>
+              <span class="round-dot"></span>
+            </div>
+            <span class="fighter-name p2-color" id="p2-name">CPU — RYUJI</span>
+          </div>
+          <div class="hp-track hp-track-right">
+            <div class="hp-drain" id="p2-hp-drain"></div>
+            <div class="hp-fill p2-hp" id="p2-hp"></div>
+          </div>
+          <div class="sub-bars sub-bars-right">
+            <span class="state-pill" id="p2-state">IDLE</span>
+            <div class="stamina-track" title="Energia de Dash / Esquiva">
+              <div class="stamina-fill" id="p2-stamina"></div>
+            </div>
+          </div>
+          <div class="combo-box combo-right" id="p2-combo">
+            <span class="combo-num">0</span>
+            <span class="combo-label">HITS</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Center Banner (FIGHT / K.O. / WINS) -->
+      <div class="banner" id="banner" aria-live="polite"></div>
+
+      <!-- Game Canvas -->
+      <canvas id="game-canvas" width="1100" height="560"></canvas>
+    </main>
+
+    <!-- Controls Legend -->
+    <footer class="controls-bar">
+      <div class="ctrl-group">
+        <span class="ctrl-title p1-color">JOGADOR 1</span>
+        <span class="ctrl-item"><kbd>A</kbd><kbd>D</kbd> Mover</span>
+        <span class="ctrl-item"><kbd>W</kbd> Pular</span>
+        <span class="ctrl-item"><kbd>S</kbd> Agachar</span>
+        <span class="ctrl-item"><kbd>F</kbd> Leve (Combo x3)</span>
+        <span class="ctrl-item"><kbd>G</kbd> Forte / Chute</span>
+        <span class="ctrl-item"><kbd>W</kbd>+<kbd>G</kbd> Gancho</span>
+        <span class="ctrl-item"><kbd>H</kbd> ou <kbd>Shift</kbd> Dash</span>
+        <span class="ctrl-item"><kbd>Trás</kbd> Defender</span>
+      </div>
+      <div class="ctrl-group" id="p2-controls">
+        <span class="ctrl-title p2-color">JOGADOR 2</span>
+        <span class="ctrl-item"><kbd>←</kbd><kbd>→</kbd> Mover</span>
+        <span class="ctrl-item"><kbd>↑</kbd> Pular</span>
+        <span class="ctrl-item"><kbd>↓</kbd> Agachar</span>
+        <span class="ctrl-item"><kbd>J</kbd> Leve</span>
+        <span class="ctrl-item"><kbd>K</kbd> Forte</span>
+        <span class="ctrl-item"><kbd>L</kbd> Dash</span>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Scripts loaded in dependency order (works via file:// and http://) -->
+  <script defer src="js/audio.js"></script>
+  <script defer src="js/poses.js"></script>
+  <script defer src="js/moves.js"></script>
+  <script defer src="js/effects.js"></script>
+  <script defer src="js/fighter.js"></script>
+  <script defer src="js/ai.js"></script>
+  <script defer src="js/main.js"></script>
+</body>
+</html>
