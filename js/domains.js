@@ -5,7 +5,7 @@ window.StickFight = window.StickFight || {};
   const DOMAIN_ACTIVE_DRAIN = 0.46;
   const DOMAIN_TECH_DAMAGE_MULT = 1.3; // +30% technique power inside own Domain!
   const CLOSED_BARRIER_RADIUS = 470;
-  const OPEN_DOMAIN_RADIUS = 450;
+  const OPEN_DOMAIN_RADIUS = 780; // Massive 1560px Open Shrine (still escapable on the 2600px arena!)
 
   // Deterministic visuals across the expanded 2600px arena
   const COSMOS_STARS = Array.from({ length: 140 }, (_, i) => ({
@@ -16,9 +16,9 @@ window.StickFight = window.StickFight || {};
     hue: i % 4 === 0 ? '#93c5fd' : (i % 5 === 0 ? '#c4b5fd' : '#ffffff'),
   }));
 
-  const SHRINE_SWORDS = Array.from({ length: 26 }, (_, i) => ({
-    offset: -OPEN_DOMAIN_RADIUS + 26 + i * ((OPEN_DOMAIN_RADIUS * 2 - 52) / 25),
-    height: 58 + ((i * 37) % 80),
+  const SHRINE_SWORDS = Array.from({ length: 38 }, (_, i) => ({
+    offset: -OPEN_DOMAIN_RADIUS + 30 + i * ((OPEN_DOMAIN_RADIUS * 2 - 60) / 37),
+    height: 62 + ((i * 37) % 92),
     tilt: (((i * 29) % 40) - 20) * (Math.PI / 180),
     width: 3 + (i % 3),
     depth: i % 2 === 0 ? 0.55 : 0.9,
@@ -350,19 +350,19 @@ window.StickFight = window.StickFight || {};
         ctx.fillStyle = tint;
         ctx.fillRect(left, -400, width, groundY + 400);
 
-        // Dark Cursed Torii / Shrine at originX
+        // Massive Cursed Torii / Shrine at originX
         const cx = dom.originX;
         ctx.fillStyle = 'rgba(12, 3, 6, 0.88)';
-        ctx.fillRect(cx - 120, 210, 22, groundY - 210);
-        ctx.fillRect(cx + 98, 210, 22, groundY - 210);
+        ctx.fillRect(cx - 175, 130, 30, groundY - 130);
+        ctx.fillRect(cx + 145, 130, 30, groundY - 130);
         ctx.beginPath();
-        ctx.moveTo(cx - 190, 205);
-        ctx.quadraticCurveTo(cx, 172, cx + 190, 205);
-        ctx.lineTo(cx + 166, 226);
-        ctx.quadraticCurveTo(cx, 202, cx - 166, 226);
+        ctx.moveTo(cx - 275, 126);
+        ctx.quadraticCurveTo(cx, 82, cx + 275, 126);
+        ctx.lineTo(cx + 240, 154);
+        ctx.quadraticCurveTo(cx, 122, cx - 240, 154);
         ctx.closePath();
         ctx.fill();
-        ctx.fillRect(cx - 144, 250, 288, 16);
+        ctx.fillRect(cx - 210, 186, 420, 22);
 
         // Field of dark swords planted inside the open radius!
         for (const sw of SHRINE_SWORDS) {
