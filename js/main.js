@@ -60,7 +60,24 @@ window.StickFight = window.StickFight || {};
   let bannerTimer = 0;
 
   // Active Domain Expansion state
-  let activeDomain = null; // { owner, framesLeft, maxFrames, strikeTimer }
+  let activeDomain = null; // { owner, framesLeft, maxFrames }
+
+  // Deterministic stage props for Domain Expansions (zero GC / flicker)
+  const COSMOS_STARS = Array.from({ length: 110 }, (_, i) => ({
+    angle: (i * 2.39996) % (Math.PI * 2),
+    dist: 45 + ((i * 73) % 520),
+    size: 1 + (i % 3) * 0.9,
+    speed: 0.35 + (i % 5) * 0.25,
+    hue: i % 4 === 0 ? '#93c5fd' : (i % 5 === 0 ? '#c4b5fd' : '#ffffff'),
+  }));
+
+  const SHRINE_SWORDS = Array.from({ length: 24 }, (_, i) => ({
+    x: 45 + i * 44 + ((i * 19) % 18) - 9,
+    height: 62 + ((i * 37) % 85),
+    tilt: (((i * 29) % 40) - 20) * (Math.PI / 180),
+    width: 3 + (i % 3),
+    depth: i % 2 === 0 ? 0.55 : 0.9,
+  }));
 
   const fx = new SF.EffectsManager();
   const projectiles = new SF.ProjectileManager();
@@ -591,71 +608,230 @@ window.StickFight = window.StickFight || {};
   }
 
   function drawDomainStage(dom) {
-    const isP1 = dom.owner.id === 'p1';
-    const primary = isP1 ? '#38bdf8' : '#f43f5e';
-    const deep = isP1 ? '#081226' : '#220710';
-    const t = (dom.maxFrames - dom.framesLeft) * 0.03;
+    const isGogo = dom.owner.id === 'p1';
+    const elapsed = dom.maxFrames - dom.framesLeft;
 
-    // Dark mystical void sky
-    const sky = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
-    sky.addColorStop(0, '#04050a');
-    sky.addColorStop(1, deep);
-    ctx.fillStyle = sky;
-    ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
-
-    // Giant rotating cursed seal in background
-    ctx.save();
-    ctx.translate(CANVAS_W * 0.5, 245);
-    ctx.rotate(t * 0.35);
-    ctx.strokeStyle = primary;
-    ctx.globalAlpha = 0.28;
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.arc(0, 0, 175, 0, Math.PI * 2);
-    ctx.stroke();
-
-    ctx.setLineDash([24, 14]);
-    ctx.beginPath();
-    ctx.arc(0, 0, 140, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.setLineDash([]);
-
-    // Geometric star inside seal
-    ctx.beginPath();
-    for (let i = 0; i < 6; i++) {
-      const a = (Math.PI * 2 * i) / 6;
-      const x = Math.cos(a) * 140;
-      const y = Math.sin(a) * 140;
-      if (i === 0) ctx.moveTo(x, y);
-      else ctx.lineTo(x, y);
+    if (isGogo) {
+      drawInfiniteVoidStage(elapsed);
+    } else {
+      drawMalevolentShrineStage(elapsed);
     }
-    ctx.closePath();
-    ctx.stroke();
-    ctx.restore();
 
-    // Glowing domain floor
-    ctx.fillStyle = isP1 ? 'rgba(14, 42, 71, 0.72)' : 'rgba(69, 10, 26, 0.72)';
-    ctx.fillRect(0, GROUND_Y, CANVAS_W, CANVAS_H - GROUND_Y);
-
-    ctx.strokeStyle = primary;
-    ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    ctx.moveTo(0, GROUND_Y);
-    ctx.lineTo(CANVAS_W, GROUND_Y);
-    ctx.stroke();
-
-    // Domain duration bar & name at bottom center
+    // Domain duration bar & title at bottom center
+    const primary = isGogo ? '#38bdf8' : '#f43f5e';
     const pct = dom.framesLeft / dom.maxFrames;
     ctx.save();
     ctx.font = 'italic 900 13px "Segoe UI", system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.fillStyle = primary;
-    ctx.fillText(`DOMÍNIO ATIVO: ${dom.owner.domainName} (ACERTO CERTO)`, CANVAS_W * 0.5, GROUND_Y + 34);
-    ctx.fillStyle = 'rgba(0,0,0,0.6)';
-    ctx.fillRect(CANVAS_W * 0.5 - 140, GROUND_Y + 44, 280, 6);
+    ctx.fillText(`EXPANSÃO DE DOMÍNIO: ${dom.owner.domainName} (MAGIAS COM ACERTO CERTO)`, CANVAS_W * 0.5, GROUND_Y + 34);
+    ctx.fillStyle = 'rgba(0,0,0,0.65)';
+    ctx.fillRect(CANVAS_W * 0.5 - 150, GROUND_Y + 44, 300, 6);
     ctx.fillStyle = primary;
-    ctx.fillRect(CANVAS_W * 0.5 - 140, GROUND_Y + 44, 280 * pct, 6);
+    ctx.fillRect(CANVAS_W * 0.5 - 150, GROUND_Y + 44, 300 * pct, 6);
     ctx.restore();
+  }
+
+  function drawInfiniteVoidStage(elapsed) {
+    const cx = CANVAS_W * 0.5;
+    const cy = 230;
+    const t = elapsed * 0.025;
+
+    // Deep cosmic space background
+    const sky = ctx.createRadialGradient(cx, cy, 30, cx, cy, 660);
+    sky.addColorStop(0, '#0f172a');
+    sky.addColorStop(0.42, '#070b1a');
+    sky.addColorStop(1, '#020308');
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+
+    // Nebula wisps (cyan & violet)
+    const neb1 = ctx.createRadialGradient(cx - 240, 160, 10, cx - 240, 160, 260);
+    neb1.addColorStop(0, 'rgba(56, 189, 248, 0.22)');
+    neb1.addColorStop(1, 'rgba(56, 189, 248, 0)');
+    ctx.fillStyle = neb1;
+    ctx.fillRect(0, 0, CANVAS_W, GROUND_Y);
+
+    const neb2 = ctx.createRadialGradient(cx + 260, 200, 10, cx + 260, 200, 280);
+    neb2.addColorStop(0, 'rgba(139, 92, 246, 0.22)');
+    neb2.addColorStop(1, 'rgba(139, 92, 246, 0)');
+    ctx.fillStyle = neb2;
+    ctx.fillRect(0, 0, CANVAS_W, GROUND_Y);
+
+    // Streaming stars radiating in space
+    ctx.save();
+    for (const st of COSMOS_STARS) {
+      const d = ((st.dist + elapsed * st.speed * 1.6) % 540) + 38;
+      const sx = cx + Math.cos(st.angle + t * 0.08) * d;
+      const sy = cy + Math.sin(st.angle + t * 0.08) * d * 0.65;
+      if (sy > GROUND_Y) continue;
+
+      const alpha = Math.min(1, (d - 38) / 140) * 0.9;
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = st.hue;
+      ctx.beginPath();
+      ctx.arc(sx, sy, st.size, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Subtle light-speed streak
+      ctx.strokeStyle = st.hue;
+      ctx.lineWidth = st.size * 0.6;
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.lineTo(sx - Math.cos(st.angle) * (st.speed * 10), sy - Math.sin(st.angle) * (st.speed * 6.5));
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // Central Singularity / Black Hole with glowing accretion ring
+    ctx.save();
+    const glow = ctx.createRadialGradient(cx, cy, 42, cx, cy, 165);
+    glow.addColorStop(0, 'rgba(224, 242, 254, 0.95)');
+    glow.addColorStop(0.25, 'rgba(56, 189, 248, 0.55)');
+    glow.addColorStop(0.6, 'rgba(99, 102, 241, 0.18)');
+    glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 165, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Tilted accretion disc
+    ctx.translate(cx, cy);
+    ctx.rotate(-0.18);
+    ctx.strokeStyle = 'rgba(186, 230, 253, 0.85)';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 128, 26, 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Event horizon (pitch black core)
+    ctx.fillStyle = '#020308';
+    ctx.beginPath();
+    ctx.arc(0, 0, 56, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#e0f2fe';
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+    ctx.restore();
+
+    // Cosmic glass floor
+    const floor = ctx.createLinearGradient(0, GROUND_Y, 0, CANVAS_H);
+    floor.addColorStop(0, 'rgba(14, 30, 62, 0.88)');
+    floor.addColorStop(1, 'rgba(2, 6, 23, 0.98)');
+    ctx.fillStyle = floor;
+    ctx.fillRect(0, GROUND_Y, CANVAS_W, CANVAS_H - GROUND_Y);
+
+    ctx.strokeStyle = 'rgba(125, 211, 252, 0.85)';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(0, GROUND_Y);
+    ctx.lineTo(CANVAS_W, GROUND_Y);
+    ctx.stroke();
+  }
+
+  function drawMalevolentShrineStage(elapsed) {
+    const cx = CANVAS_W * 0.5;
+
+    // Apocalyptic blood-crimson sky
+    const sky = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
+    sky.addColorStop(0, '#090205');
+    sky.addColorStop(0.55, '#2b0610');
+    sky.addColorStop(1, '#580c19');
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, CANVAS_W, GROUND_Y);
+
+    // Giant crimson blood moon
+    const moonGrad = ctx.createRadialGradient(cx, 200, 15, cx, 200, 155);
+    moonGrad.addColorStop(0, 'rgba(254, 205, 211, 0.45)');
+    moonGrad.addColorStop(0.5, 'rgba(225, 29, 72, 0.45)');
+    moonGrad.addColorStop(1, 'rgba(225, 29, 72, 0)');
+    ctx.fillStyle = moonGrad;
+    ctx.beginPath();
+    ctx.arc(cx, 200, 155, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Dark Cursed Torii / Shrine silhouette in background
+    ctx.save();
+    ctx.fillStyle = 'rgba(12, 3, 6, 0.85)';
+    // Pillars
+    ctx.fillRect(cx - 125, 210, 22, GROUND_Y - 210);
+    ctx.fillRect(cx + 103, 210, 22, GROUND_Y - 210);
+    // Curved top shrine roof
+    ctx.beginPath();
+    ctx.moveTo(cx - 195, 205);
+    ctx.quadraticCurveTo(cx, 175, cx + 195, 205);
+    ctx.lineTo(cx + 170, 226);
+    ctx.quadraticCurveTo(cx, 204, cx - 170, 226);
+    ctx.closePath();
+    ctx.fill();
+    // Second crossbeam
+    ctx.fillRect(cx - 148, 250, 296, 16);
+    ctx.restore();
+
+    // Field of dark swords planted in the ground!
+    ctx.save();
+    for (const sw of SHRINE_SWORDS) {
+      ctx.save();
+      ctx.translate(sw.x, GROUND_Y + 4);
+      ctx.rotate(sw.tilt);
+      ctx.globalAlpha = sw.depth;
+
+      // Blade
+      ctx.fillStyle = '#11060a';
+      ctx.strokeStyle = 'rgba(251, 113, 133, 0.55)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(-sw.width, 0);
+      ctx.lineTo(-sw.width * 0.7, -sw.height);
+      ctx.lineTo(0, -sw.height - 14);
+      ctx.lineTo(sw.width * 0.7, -sw.height);
+      ctx.lineTo(sw.width, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Guard (tsuba) & hilt sticking up
+      const guardY = -sw.height + 20;
+      ctx.fillStyle = '#881337';
+      ctx.fillRect(-sw.width * 2.4, guardY, sw.width * 4.8, 4);
+      ctx.fillStyle = '#090205';
+      ctx.fillRect(-sw.width * 0.65, guardY - 22, sw.width * 1.3, 22);
+      ctx.restore();
+    }
+    ctx.restore();
+
+    // Flickering black-and-white cursed slash lines across the air
+    ctx.save();
+    const slashPhase = Math.floor(elapsed / 6);
+    for (let i = 0; i < 4; i++) {
+      const seed = (slashPhase * 17 + i * 53) % 997;
+      const sx = 90 + (seed * 13) % (CANVAS_W - 180);
+      const sy = 90 + (seed * 7) % (GROUND_Y - 150);
+      const ang = ((seed % 120) - 60) * (Math.PI / 180);
+      const len = 65 + (seed % 70);
+
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(sx - Math.cos(ang) * len, sy - Math.sin(ang) * len);
+      ctx.lineTo(sx + Math.cos(ang) * len, sy + Math.sin(ang) * len);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // Dark blood-stone shrine floor
+    const floor = ctx.createLinearGradient(0, GROUND_Y, 0, CANVAS_H);
+    floor.addColorStop(0, '#360814');
+    floor.addColorStop(1, '#0e0206');
+    ctx.fillStyle = floor;
+    ctx.fillRect(0, GROUND_Y, CANVAS_W, CANVAS_H - GROUND_Y);
+
+    ctx.strokeStyle = '#fb7185';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(0, GROUND_Y);
+    ctx.lineTo(CANVAS_W, GROUND_Y);
+    ctx.stroke();
   }
 
   function render() {
