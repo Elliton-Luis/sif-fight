@@ -1,8 +1,9 @@
 window.StickFight = window.StickFight || {};
 
 (function (SF) {
-  // Infinite duration while caster has CE — continuously drains CE!
-  const DOMAIN_ACTIVE_DRAIN = 0.16; // ~9.6 CE/s while maintaining Domain Expansion
+  // Infinite duration while caster has CE — drains MUCH more CE than Simple Domain (~27.6 CE/s vs ~13.2 CE/s)!
+  const DOMAIN_ACTIVE_DRAIN = 0.46;
+  const DOMAIN_TECH_DAMAGE_MULT = 1.3; // +30% technique power inside own Domain!
   const CLOSED_BARRIER_RADIUS = 470;
   const OPEN_DOMAIN_RADIUS = 450;
 
@@ -164,6 +165,10 @@ window.StickFight = window.StickFight || {};
         return entry.config.maxSummons || 4;
       }
       return 2;
+    }
+
+    getTechniqueDamageMultiplier(fighter) {
+      return this.hasActiveDomain(fighter) ? DOMAIN_TECH_DAMAGE_MULT : 1.0;
     }
 
     /**

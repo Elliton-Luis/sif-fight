@@ -588,7 +588,7 @@ window.StickFight = window.StickFight || {};
     ui.p1HpDrain.style.width = `${p1Pct}%`;
     ui.p1HpText.textContent = `${Math.ceil(p1.hp)} / ${p1.maxHp} HP`;
     ui.p1Energy.style.width = `${(p1.energy / p1.maxEnergy) * 100}%`;
-    ui.p1Energy.classList.toggle('ready', p1.charDef.capabilities.expandDomain && p1.energy >= 45 && !p1.techniqueBurnout);
+    ui.p1Energy.classList.toggle('ready', p1.charDef.capabilities.expandDomain && p1.energy >= 55 && !p1.techniqueBurnout);
     ui.p1Energy.classList.toggle('danger', p1.energy <= 15 || p1.techniqueBurnout);
     ui.p1EnergyText.textContent = p1.techniqueBurnout
       ? 'QUEIMADA!'
@@ -603,7 +603,7 @@ window.StickFight = window.StickFight || {};
     ui.p2HpDrain.style.width = `${p2Pct}%`;
     ui.p2HpText.textContent = `${Math.ceil(p2.hp)} / ${p2.maxHp} HP`;
     ui.p2Energy.style.width = `${(p2.energy / p2.maxEnergy) * 100}%`;
-    ui.p2Energy.classList.toggle('ready', p2.charDef.capabilities.expandDomain && p2.energy >= 45 && !p2.techniqueBurnout);
+    ui.p2Energy.classList.toggle('ready', p2.charDef.capabilities.expandDomain && p2.energy >= 55 && !p2.techniqueBurnout);
     ui.p2Energy.classList.toggle('danger', p2.energy <= 15 || p2.techniqueBurnout);
     ui.p2EnergyText.textContent = p2.techniqueBurnout
       ? 'QUEIMADA!'

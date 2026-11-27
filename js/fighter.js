@@ -14,12 +14,12 @@ window.StickFight = window.StickFight || {};
   // Combat & Jujutsu constants (preserving existing balanced values)
   const ENERGY_SURVIVAL_REGEN = 0.095; // ~5.7 CE/s
   const ENERGY_DOMAIN_REGEN = 0.24;    // Boosted CE/s inside uncontested own Domain
-  const DOMAIN_SHIELD_DRAIN = 0.26;    // ~15.6 CE/s
+  const DOMAIN_SHIELD_DRAIN = 0.22;    // ~13.2 CE/s (much cheaper than Domain Expansion!)
   const DOMAIN_SHIELD_HIT_COST = 8;
   const DOMAIN_SHIELD_ULT_COST = 55;
   const SIMPLE_DOMAIN_RADIUS = 115;
-  const DOMAIN_EXPANSION_REQ = 45;     // Needs >=45 CE; drains continuously until CE runs out!
-  const DOMAIN_EXPANSION_COST = 20;    // Upfront burst cost; then infinite while CE > 0!
+  const DOMAIN_EXPANSION_REQ = 55;     // Needs >=55 CE; drains ~27.6 CE/s until closed or exhausted!
+  const DOMAIN_EXPANSION_COST = 25;    // Upfront burst cost
   const MAX_SAFE_DOMAINS = 2;
   const BURNOUT_DAMAGE = 18;
   const HEAL_ENERGY_COST = 20;
@@ -1207,6 +1207,12 @@ window.StickFight = window.StickFight || {};
       if (isPhysical) {
         baseDmg *= attacker.charDef.stats.meleeMult;
         if (reinforced) baseDmg *= 1.25;
+      }
+
+      // Techniques are +30% stronger while attacker's Domain Expansion is active!
+      const isTechniqueHit = Boolean(hitData.isMagic || hitData.isCursedMelee || hitData.isSummon || hitData.isDelayedFollowup);
+      if (isTechniqueHit && attacker.inOwnDomain) {
+        baseDmg *= 1.3;
       }
 
       // Itadori's Soul Sanctuary domain intensifies soul impact on physical hits!
