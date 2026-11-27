@@ -36,6 +36,7 @@ window.StickFight = window.StickFight || {};
       this.name = config.name;
       this.domainName = config.domainName || 'EXPANSÃO DE DOMÍNIO';
       this.signatureSpell = config.signatureSpell || 'castBlueOrb';
+      this.secondarySpell = config.secondarySpell || 'castRedOrb';
       this.color = config.color;
       this.accent = config.accent;
       this.spawnX = config.x;
@@ -72,6 +73,7 @@ window.StickFight = window.StickFight || {};
       this.domainsUsed = 0;
       this.techniqueBurnout = false;
       this.simpleDomainActive = false;
+      this.pinnedByRed = false;
       this.blackFlashBonus = 0; // Grows continuously while not taking a hit!
 
       this.state = 'IDLE';
@@ -110,6 +112,7 @@ window.StickFight = window.StickFight || {};
         special: false,
         dash: false,
         magic: false,
+        magic2: false,
         domainShield: false,
         domainExpand: false,
         useReserve: false,
@@ -123,6 +126,7 @@ window.StickFight = window.StickFight || {};
         dash: 0,
         jump: 0,
         magic: 0,
+        magic2: 0,
         domainExpand: 0,
         useReserve: 0,
         heal: 0,
@@ -148,6 +152,7 @@ window.StickFight = window.StickFight || {};
       if (this.input.dash && !this.prevInput.dash) this.buffer.dash = BUFFER_WINDOW;
       if (this.input.up && !this.prevInput.up) this.buffer.jump = BUFFER_WINDOW;
       if (this.input.magic && !this.prevInput.magic) this.buffer.magic = BUFFER_WINDOW;
+      if (this.input.magic2 && !this.prevInput.magic2) this.buffer.magic2 = BUFFER_WINDOW;
       if (this.input.domainExpand && !this.prevInput.domainExpand) this.buffer.domainExpand = BUFFER_WINDOW;
       if (this.input.useReserve && !this.prevInput.useReserve) this.buffer.useReserve = BUFFER_WINDOW;
       if (this.input.heal && !this.prevInput.heal) this.buffer.heal = BUFFER_WINDOW;
@@ -394,14 +399,13 @@ window.StickFight = window.StickFight || {};
         this.stamina = Math.min(this.maxStamina, this.stamina + 0.45);
       }
 
-      // Simple Domain can be held while walking/moving/fighting — it is an aura defense against magic!
+      // Simple Domain can be held while walking/moving/fighting — AND to escape Gogo's Red Orb wall crush!
       const canHoldSimpleDomain =
         allowControl &&
         this.input.domainShield &&
         !this.techniqueBurnout &&
         this.state !== 'KO' &&
-        this.state !== 'HITSTUN' &&
-        this.state !== 'KNOCKDOWN' &&
+        (this.pinnedByRed || (this.state !== 'HITSTUN' && this.state !== 'KNOCKDOWN')) &&
         this.energy > 0;
 
       this.simpleDomainActive = canHoldSimpleDomain;
@@ -460,12 +464,19 @@ window.StickFight = window.StickFight || {};
           break;
 
         case 'HITSTUN':
+          // Allow escaping Gogo's Red Orb wall crush by Dashing!
+          if (allowControl && this.pinnedByRed && this.buffer.dash > 0 && this.startDash(fx)) {
+            this.buffer.dash = 0;
+            this.pinnedByRed = false;
+            break;
+          }
           this.hitstunFrames--;
           if (this.grounded) this.vx *= 0.84;
           if (this.hitstunFrames <= 0 && this.grounded) {
             this.state = 'IDLE';
             this.stateFrame = 0;
             this.comboTaken = 0;
+            this.pinnedByRed = false;
           }
           break;
 
@@ -616,7 +627,11 @@ window.StickFight = window.StickFight || {};
 
     tryBufferedAttack(fx) {
       if (this.grounded) {
-        // Character's exclusive signature spell (Gogo: Bola Azul | Subuxa: Corte Foice)
+        // Character's exclusive spells (Gogo: Bola Azul & Vermelho | Subuxa: Corte Foice & Flecha de Fogo)
+        if (this.buffer.magic2 > 0) {
+          this.buffer.magic2 = 0;
+          return this.startMove(this.secondarySpell, fx);
+        }
         if (this.buffer.magic > 0) {
           this.buffer.magic = 0;
           return this.startMove(this.signatureSpell, fx);
@@ -674,7 +689,8 @@ window.StickFight = window.StickFight || {};
       if (m.isMagic && !this.magicSpawned && this.stateFrame >= m.startup) {
         this.magicSpawned = true;
         projectiles.spawn(this, m.magicType, hasActiveDomain);
-        if (m.magicType === 'blueOrb') SF.Sound.castEnergy();
+        if (m.magicType === 'fireArrow') SF.Sound.castFire();
+        else if (m.magicType === 'blueOrb' || m.magicType === 'redOrb') SF.Sound.castEnergy();
         else SF.Sound.whiff(true);
       }
 
@@ -1063,6 +1079,11 @@ window.StickFight = window.StickFight || {};
       SF.Poses.drawSkeleton(ctx, this.joints, this.color, 6.5, false, this.accent, this.ribbon);
       ctx.restore();
 
+      // Subuxa's charging flame arrow between hands during invisible bow draw!
+      if (this.state === 'ATTACK' && this.moveName === 'castFireArrow' && this.currentMove && this.stateFrame < this.currentMove.startup) {
+        this.drawChargingFireArrow(ctx);
+      }
+
       // Simple Domain Shield visual barrier
       if (this.isDomainShielding()) {
         this.drawDomainShield(ctx);
@@ -1071,6 +1092,47 @@ window.StickFight = window.StickFight || {};
       if (showDebug) {
         this.drawDebugBoxes(ctx);
       }
+    }
+
+    drawChargingFireArrow(ctx) {
+      const m = this.currentMove;
+      const charge = Math.min(1, this.stateFrame / m.startup);
+      const back = this.joints.bHand;
+      const front = this.joints.fHand;
+      const tipX = front.x + this.facing * (16 + charge * 26);
+      const tipY = front.y;
+
+      ctx.save();
+      ctx.lineCap = 'round';
+      // Fiery glow around the arrow being drawn between the two hands
+      ctx.shadowColor = '#f97316';
+      ctx.shadowBlur = 12 + charge * 18;
+
+      ctx.strokeStyle = '#f97316';
+      ctx.lineWidth = 5 + charge * 5;
+      ctx.beginPath();
+      ctx.moveTo(back.x, back.y);
+      ctx.lineTo(tipX, tipY);
+      ctx.stroke();
+
+      ctx.strokeStyle = '#fef08a';
+      ctx.lineWidth = 2 + charge * 2.5;
+      ctx.beginPath();
+      ctx.moveTo(back.x, back.y);
+      ctx.lineTo(tipX, tipY);
+      ctx.stroke();
+
+      // Blazing arrowhead growing at the tip
+      const headR = 5 + charge * 8;
+      const grad = ctx.createRadialGradient(tipX, tipY, 1, tipX, tipY, headR * 1.8);
+      grad.addColorStop(0, '#ffffff');
+      grad.addColorStop(0.5, '#fb923c');
+      grad.addColorStop(1, 'rgba(249, 115, 22, 0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(tipX, tipY, headR * 1.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
     }
 
     drawDomainShield(ctx) {

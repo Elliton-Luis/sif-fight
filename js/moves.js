@@ -424,6 +424,34 @@ window.StickFight = window.StickFight || {};
       activePose: 'castPose',
       cancelOnHit: [],
     },
+
+    castRedOrb: {
+      name: 'VERMELHO',
+      startup: 12,
+      active: 4,
+      recovery: 18,
+      isMagic: true,
+      magicType: 'redOrb',
+      energyCost: 38,
+      cooldown: 86,
+      windupPose: 'heavyStraightWindup',
+      activePose: 'castPose',
+      cancelOnHit: [],
+    },
+
+    castFireArrow: {
+      name: 'FLECHA DE FOGO',
+      startup: 34, // Slow dramatic bow-draw charge!
+      active: 5,
+      recovery: 18,
+      isMagic: true,
+      magicType: 'fireArrow',
+      energyCost: 40,
+      cooldown: 92,
+      windupPose: 'bowDrawPose',
+      activePose: 'bowReleasePose',
+      cancelOnHit: [],
+    },
   };
 
   SF.MOVES = MOVES;

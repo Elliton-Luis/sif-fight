@@ -25,6 +25,7 @@ window.StickFight = window.StickFight || {};
         special: false,
         dash: false,
         magic: false,
+        magic2: false,
         domainShield: false,
         domainExpand: false,
         useReserve: false,
@@ -32,6 +33,16 @@ window.StickFight = window.StickFight || {};
       };
 
       if (mode === 'training') {
+        return out;
+      }
+
+      // Escape Gogo's Red Orb wall crush using Simple Domain or Dash!
+      if (me.pinnedByRed) {
+        if (!me.techniqueBurnout && me.energy >= 22 && Math.random() < 0.15) {
+          out.domainShield = true;
+        } else if (me.stamina >= 34 && Math.random() < 0.12) {
+          out.dash = true;
+        }
         return out;
       }
 
@@ -141,6 +152,12 @@ window.StickFight = window.StickFight || {};
           this.decisionTimer = 24;
           break;
 
+        case 'castMagic2':
+          out.magic2 = true;
+          this.intent = 'idle';
+          this.decisionTimer = 42;
+          break;
+
         case 'attackPunch':
           out.punch = true;
           this.intent = 'idle';
@@ -216,8 +233,8 @@ window.StickFight = window.StickFight || {};
 
       if (dist > 220) {
         const r = Math.random();
-        if (!me.techniqueBurnout && me.magicCooldown <= 0 && me.energy >= 35 && r < 0.24) {
-          this.intent = 'castMagic';
+        if (!me.techniqueBurnout && me.magicCooldown <= 0 && me.energy >= 42 && r < 0.28) {
+          this.intent = Math.random() < 0.45 ? 'castMagic2' : 'castMagic';
           this.decisionTimer = 16;
         } else if (r < 0.68) {
           this.intent = 'approach';

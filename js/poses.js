@@ -343,13 +343,31 @@ window.StickFight = window.StickFight || {};
       bUpper: 24, bFore: 120,
     },
 
-    // Magic Cast pose (Energia / Fogo)
+    // Magic Cast pose (Bola Azul / Corte / Vermelho)
     castPose: {
       hipX: 6, hipY: -53, torso: 18,
       fThigh: 32, fShin: 8,
       bThigh: -36, bShin: -26,
       fUpper: 92, fFore: 92,
       bUpper: 84, bFore: 90,
+    },
+
+    // Invisible Bow Draw pose (Subuxa charging Flecha de Fogo!)
+    bowDrawPose: {
+      hipX: -6, hipY: -52, torso: -6,
+      fThigh: 36, fShin: 10,
+      bThigh: -40, bShin: -26,
+      fUpper: 90, fFore: 90,
+      bUpper: -74, bFore: 96,
+    },
+
+    // Invisible Bow Release pose
+    bowReleasePose: {
+      hipX: 10, hipY: -53, torso: 16,
+      fThigh: 42, fShin: 12,
+      bThigh: -44, bShin: -30,
+      fUpper: 92, fFore: 92,
+      bUpper: -102, bFore: -82,
     },
 
     // Domain Shield / Expansion hand sign pose

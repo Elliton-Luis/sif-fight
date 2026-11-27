@@ -20,10 +20,72 @@ window.StickFight = window.StickFight || {};
     }
 
     spawn(owner, type, sureHit = false) {
-      const isBlue = type === 'blueOrb';
       const startX = owner.x + owner.facing * 46;
       const startY = owner.y - 84;
 
+      if (type === 'redOrb') {
+        this.list.push({
+          owner,
+          type: 'redOrb',
+          facing: owner.facing,
+          x: startX,
+          y: startY,
+          vx: owner.facing * 11.8,
+          vy: 0,
+          radius: 22,
+          pushRadius: 46,
+          damage: 6, // Initial impact; main damage is wall crushing ticks!
+          crushDamage: 4,
+          crushTick: 0,
+          pushingTarget: false,
+          hitstun: 16,
+          blockstun: 12,
+          hitstop: 6,
+          knockbackX: 12,
+          knockbackY: -1.5,
+          heavy: true,
+          hitLevel: 'mid',
+          isMagic: true,
+          sureHit,
+          colorMain: '#ef4444',
+          colorCore: '#fecaca',
+          life: 0,
+          maxLife: 105,
+          alive: true,
+        });
+        return;
+      }
+
+      if (type === 'fireArrow') {
+        this.list.push({
+          owner,
+          type: 'fireArrow',
+          facing: owner.facing,
+          x: startX + owner.facing * 12,
+          y: startY - 4,
+          vx: owner.facing * 25.5, // Blistering fast after slow bow charge!
+          vy: 0,
+          radius: 18,
+          damage: 20,
+          hitstun: 26,
+          blockstun: 16,
+          hitstop: 10,
+          knockbackX: 14.5,
+          knockbackY: -5.5,
+          heavy: true,
+          hitLevel: 'mid',
+          isMagic: true,
+          sureHit,
+          colorMain: '#f97316',
+          colorCore: '#fef08a',
+          life: 0,
+          maxLife: 70,
+          alive: true,
+        });
+        return;
+      }
+
+      const isBlue = type === 'blueOrb';
       this.list.push({
         owner,
         type, // 'scythe' | 'blueOrb'
@@ -33,8 +95,8 @@ window.StickFight = window.StickFight || {};
         vx: owner.facing * (isBlue ? 3.4 : 14.8),
         vy: 0,
         radius: isBlue ? 21 : 22,
-        pullRadius: isBlue ? 170 : 0, // Pulls only when opponent is close!
-        destructible: isBlue,         // Blue Orb can be destroyed by enemy attacks!
+        pullRadius: isBlue ? 170 : 0,
+        destructible: isBlue,
         damage: isBlue ? 14 : 11,
         hitstun: isBlue ? 22 : 17,
         blockstun: isBlue ? 13 : 11,
@@ -62,14 +124,24 @@ window.StickFight = window.StickFight || {};
 
         const target = pr.owner === p1 ? p2 : p1;
 
+        // ===== GOGO's RED ORB (Push & Wall Crush!) =====
+        if (pr.type === 'redOrb') {
+          this.updateRedOrb(pr, target, fx, stageWidth, results);
+          if (!pr.alive || pr.life >= pr.maxLife || pr.x < -60 || pr.x > stageWidth + 60) {
+            if (pr.alive && !pr.pushingTarget) {
+              pr.owner.blackFlashBonus = 0;
+            }
+            this.list.splice(i, 1);
+          }
+          continue;
+        }
+
         if (pr.type === 'blueOrb') {
-          // Gently drifts forward and slows down smoothly
           if (!pr.sureHit) {
             pr.vx *= 0.988;
             if (Math.abs(pr.vx) < 1.1) pr.vx = pr.facing * 1.1;
           }
 
-          // Close-range gravitational pull on opponent (does NOT pull from far away!)
           if (target.state !== 'KO' && !target.isDomainShielding()) {
             const tx = target.x;
             const ty = target.y - 68;
@@ -93,7 +165,7 @@ window.StickFight = window.StickFight || {};
           const dx = tx - pr.x;
           const dy = ty - pr.y;
           const dist = Math.hypot(dx, dy) || 1;
-          const speed = pr.type === 'blueOrb' ? 6.5 : 16;
+          const speed = pr.type === 'fireArrow' ? 27 : (pr.type === 'blueOrb' ? 6.5 : 16);
           pr.vx = (dx / dist) * speed;
           pr.vy = (dy / dist) * speed;
         }
@@ -103,7 +175,6 @@ window.StickFight = window.StickFight || {};
 
         // Ambient visual particles
         if (pr.type === 'blueOrb' && pr.life % 2 === 0) {
-          // Particles pulled INWARD into the Blue Orb
           const a = Math.random() * Math.PI * 2;
           const r = 45 + Math.random() * 65;
           fx.particles.push({
@@ -131,6 +202,21 @@ window.StickFight = window.StickFight || {};
             gravity: 0,
             type: 'spark',
           });
+        } else if (pr.type === 'fireArrow') {
+          for (let k = 0; k < 2; k++) {
+            fx.particles.push({
+              x: pr.x - pr.vx * 0.4 + (Math.random() - 0.5) * 10,
+              y: pr.y + (Math.random() - 0.5) * 14,
+              vx: -pr.vx * 0.18 + (Math.random() - 0.5) * 2,
+              vy: -0.8 + (Math.random() - 0.5) * 2,
+              size: 4.5 + Math.random() * 3,
+              color: Math.random() < 0.35 ? '#fef08a' : '#f97316',
+              life: 0,
+              maxLife: 11,
+              gravity: -0.05,
+              type: 'spark',
+            });
+          }
         }
 
         const pBox = {
@@ -140,7 +226,6 @@ window.StickFight = window.StickFight || {};
           h: pr.radius * 2,
         };
 
-        // Check if opponent destroys the Blue Orb with a melee attack!
         if (pr.destructible) {
           const enemyAttack = target.getActiveHit();
           if (enemyAttack && boxesOverlap(pBox, enemyAttack.box)) {
@@ -153,7 +238,6 @@ window.StickFight = window.StickFight || {};
           }
         }
 
-        // Check collision against opponent hurtbox
         if (pr.alive) {
           const hurt = target.getHurtbox();
           if (boxesOverlap(pBox, hurt)) {
@@ -167,7 +251,6 @@ window.StickFight = window.StickFight || {};
           }
         }
 
-        // Check projectile vs projectile clash
         if (pr.alive) {
           for (let j = i - 1; j >= 0; j--) {
             const other = this.list[j];
@@ -184,7 +267,6 @@ window.StickFight = window.StickFight || {};
         }
 
         if (!pr.alive || pr.life >= pr.maxLife || pr.x < -60 || pr.x > stageWidth + 60) {
-          // Magic projectile missed completely -> reset owner's Black Flash streak
           if (pr.alive) {
             pr.owner.blackFlashBonus = 0;
           }
@@ -195,12 +277,142 @@ window.StickFight = window.StickFight || {};
       return results;
     }
 
+    updateRedOrb(pr, target, fx, stageWidth, results) {
+      // Sure-hit homing before latching onto target
+      if (!pr.pushingTarget && pr.sureHit && target.state !== 'KO') {
+        const dx = target.x - pr.x;
+        const dy = (target.y - 68) - pr.y;
+        const dist = Math.hypot(dx, dy) || 1;
+        pr.vx = (dx / dist) * 14;
+        pr.vy = (dy / dist) * 14;
+      }
+
+      // Repulsive particles flying outward
+      if (pr.life % 2 === 0) {
+        const a = Math.random() * Math.PI * 2;
+        fx.particles.push({
+          x: pr.x + Math.cos(a) * 10,
+          y: pr.y + Math.sin(a) * 10,
+          vx: Math.cos(a) * 5.5,
+          vy: Math.sin(a) * 5.5,
+          size: 3.5,
+          color: Math.random() < 0.35 ? '#fecaca' : '#ef4444',
+          life: 0,
+          maxLife: 9,
+          gravity: 0,
+          type: 'spark',
+        });
+      }
+
+      if (!pr.pushingTarget) {
+        pr.x += pr.vx;
+        pr.y += pr.vy;
+
+        const pBox = {
+          x: pr.x - pr.radius,
+          y: pr.y - pr.radius,
+          w: pr.radius * 2,
+          h: pr.radius * 2,
+        };
+        const hurt = target.getHurtbox();
+
+        if (target.state !== 'KO' && boxesOverlap(pBox, hurt)) {
+          // Simple Domain nullifies Red Orb!
+          if (target.isDomainShielding()) {
+            const res = target.receiveHit(pr, pr.owner, fx, pr.sureHit);
+            if (res) {
+              results.hitstop = Math.max(results.hitstop, res.hitstop);
+              results.shake = Math.max(results.shake, res.shake);
+            }
+            fx.spawnMagicExplosion(pr.x, pr.y, '#ef4444', '#ffffff');
+            pr.alive = false;
+            return;
+          }
+          // Latch & begin violent repulsive push toward the wall!
+          pr.pushingTarget = true;
+          target.pinnedByRed = true;
+          pr.crushTick = 6;
+          target.vx = pr.facing * 12;
+          fx.spawnMagicExplosion(pr.x, pr.y, '#ef4444', '#fecaca');
+          SF.Sound.hit(true);
+          results.shake = Math.max(results.shake, 7);
+        }
+        return;
+      }
+
+      // ===== PUSHING & CRUSHING TARGET AGAINST THE WALL =====
+      // Escape conditions: Simple Domain OR Dash / Dodge!
+      if (target.state === 'KO') {
+        target.pinnedByRed = false;
+        pr.alive = false;
+        return;
+      }
+      if (target.isDomainShielding()) {
+        target.pinnedByRed = false;
+        fx.spawnMagicExplosion(pr.x, pr.y, '#c084fc', '#ffffff');
+        fx.spawnText(target.x, target.y - 136, 'DOMÍNIO SIMPLES!', '#c084fc');
+        SF.Sound.block();
+        pr.alive = false;
+        return;
+      }
+      if (target.state === 'DASH') {
+        target.pinnedByRed = false;
+        fx.spawnMagicExplosion(pr.x, pr.y, '#38bdf8', '#ffffff');
+        fx.spawnText(target.x, target.y - 136, 'ESQUIVOU!', '#38bdf8');
+        pr.alive = false;
+        return;
+      }
+      target.pinnedByRed = true;
+
+      // Keep shoving target toward the wall
+      target.x += pr.facing * 11.5;
+      if (target.x < target.stageLeft) target.x = target.stageLeft;
+      if (target.x > target.stageRight) target.x = target.stageRight;
+
+      // Keep Red Orb pressed right in front of the pushed target
+      pr.x = target.x - pr.facing * 24;
+      pr.y = target.y - 68;
+
+      const atWall =
+        (pr.facing === 1 && target.x >= target.stageRight - 6) ||
+        (pr.facing === -1 && target.x <= target.stageLeft + 6);
+
+      if (atWall) {
+        pr.crushTick--;
+        if (pr.crushTick <= 0) {
+          pr.crushTick = 14;
+          const crushData = {
+            damage: pr.crushDamage,
+            hitstun: 10,
+            blockstun: 8,
+            hitstop: 3,
+            knockbackX: 0,
+            knockbackY: 0,
+            heavy: true,
+            hitLevel: 'mid',
+            isMagic: true,
+          };
+          // Crushing damage ignores normal block — must use Simple Domain or Dash!
+          const res = target.receiveHit(crushData, pr.owner, fx, true);
+          fx.spawnText(target.x, target.y - 144, 'ESMAGAMENTO!', '#ef4444');
+          fx.spawnHitSpark(target.x, target.y - 72, pr.facing, true);
+          if (res) {
+            results.shake = Math.max(results.shake, 7);
+          }
+        }
+      }
+    }
+
     draw(ctx) {
       for (const pr of this.list) {
         if (pr.type === 'scythe') {
           this.drawScytheSlash(ctx, pr);
-        } else {
+        } else if (pr.type === 'blueOrb') {
           this.drawBlueOrb(ctx, pr);
+        } else if (pr.type === 'redOrb') {
+          this.drawRedOrb(ctx, pr);
+        } else if (pr.type === 'fireArrow') {
+          this.drawFireArrow(ctx, pr);
         }
       }
     }
@@ -211,7 +423,6 @@ window.StickFight = window.StickFight || {};
       const angle = Math.atan2(pr.vy, pr.vx);
       ctx.rotate(angle);
 
-      // Pitch-black scythe crescent with crisp white outline (Subuxa's signature cut!)
       ctx.shadowColor = '#ffffff';
       ctx.shadowBlur = 10;
       ctx.fillStyle = '#09090b';
@@ -234,7 +445,6 @@ window.StickFight = window.StickFight || {};
       const pulse = 1 + Math.sin(pr.life * 0.35) * 0.1;
       const r = pr.radius * pulse;
 
-      // Subtle gravitational pull field indicator (shows exact pull range!)
       ctx.strokeStyle = 'rgba(96, 165, 250, 0.22)';
       ctx.lineWidth = 1.5;
       ctx.setLineDash([10, 10]);
@@ -243,7 +453,6 @@ window.StickFight = window.StickFight || {};
       ctx.stroke();
       ctx.setLineDash([]);
 
-      // Rotating inward vortex ring
       ctx.save();
       ctx.translate(pr.x, pr.y);
       ctx.rotate(-pr.life * 0.18);
@@ -255,7 +464,6 @@ window.StickFight = window.StickFight || {};
       ctx.stroke();
       ctx.restore();
 
-      // Intense blue radial glow
       const grad = ctx.createRadialGradient(pr.x, pr.y, r * 0.15, pr.x, pr.y, r * 2.1);
       grad.addColorStop(0, '#ffffff');
       grad.addColorStop(0.32, '#60a5fa');
@@ -266,19 +474,84 @@ window.StickFight = window.StickFight || {};
       ctx.arc(pr.x, pr.y, r * 2.1, 0, Math.PI * 2);
       ctx.fill();
 
-      // Bright core
       ctx.fillStyle = '#e0f2fe';
       ctx.beginPath();
       ctx.arc(pr.x, pr.y, r * 0.55, 0, Math.PI * 2);
       ctx.fill();
 
-      if (pr.sureHit) {
-        ctx.strokeStyle = '#ef4444';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.arc(pr.x, pr.y, r * 1.7, 0, Math.PI * 2);
-        ctx.stroke();
-      }
+      ctx.restore();
+    }
+
+    drawRedOrb(ctx, pr) {
+      ctx.save();
+      const pulse = 1 + Math.sin(pr.life * 0.55) * 0.14;
+      const r = pr.radius * pulse;
+
+      // Outward repulsive shockwave ring
+      const wave = ((pr.life * 4) % 44) + r;
+      ctx.strokeStyle = `rgba(248, 113, 113, ${1 - (wave - r) / 44})`;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(pr.x, pr.y, wave, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Intense crimson glow
+      const grad = ctx.createRadialGradient(pr.x, pr.y, r * 0.15, pr.x, pr.y, r * 2.2);
+      grad.addColorStop(0, '#ffffff');
+      grad.addColorStop(0.3, '#f87171');
+      grad.addColorStop(0.68, '#dc2626');
+      grad.addColorStop(1, 'rgba(220, 38, 38, 0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(pr.x, pr.y, r * 2.2, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#fee2e2';
+      ctx.beginPath();
+      ctx.arc(pr.x, pr.y, r * 0.55, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+    }
+
+    drawFireArrow(ctx, pr) {
+      ctx.save();
+      ctx.translate(pr.x, pr.y);
+      const angle = Math.atan2(pr.vy, pr.vx);
+      ctx.rotate(angle);
+
+      // Blazing elongated fire trail
+      const trailGrad = ctx.createLinearGradient(-95, 0, 22, 0);
+      trailGrad.addColorStop(0, 'rgba(234, 88, 12, 0)');
+      trailGrad.addColorStop(0.5, 'rgba(249, 115, 22, 0.85)');
+      trailGrad.addColorStop(1, '#fef08a');
+      ctx.fillStyle = trailGrad;
+      ctx.beginPath();
+      ctx.moveTo(28, 0);
+      ctx.lineTo(-92, -14);
+      ctx.lineTo(-70, 0);
+      ctx.lineTo(-92, 14);
+      ctx.closePath();
+      ctx.fill();
+
+      // White-hot flaming arrow shaft & arrowhead
+      ctx.shadowColor = '#f97316';
+      ctx.shadowBlur = 16;
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(-46, 0);
+      ctx.lineTo(24, 0);
+      ctx.stroke();
+
+      ctx.fillStyle = '#fef08a';
+      ctx.beginPath();
+      ctx.moveTo(32, 0);
+      ctx.lineTo(10, -10);
+      ctx.lineTo(15, 0);
+      ctx.lineTo(10, 10);
+      ctx.closePath();
+      ctx.fill();
 
       ctx.restore();
     }
