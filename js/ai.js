@@ -37,13 +37,19 @@ window.StickFight = window.StickFight || {};
         this.healHoldCounter = 0;
       }
 
-      // Escape Gogo's Red Orb wall crush using Simple Domain or Dash
+      // Escape Gogo's Red Orb wall crush using Simple Domain (toggle) or Dash
       if (me.pinnedByRed) {
-        if (caps.simpleDomain && !me.techniqueBurnout && me.energy >= 22 && Math.random() < 0.16) {
+        if (caps.simpleDomain && !me.simpleDomainActive && !me.techniqueBurnout && me.energy >= 22 && Math.random() < 0.16) {
           out.domain = true;
         } else if (me.stamina >= 34 && Math.random() < 0.14) {
           out.dash = true;
         }
+        return out;
+      }
+
+      // Smart survival: turn OFF Simple Domain toggle when CE gets low or no longer needed
+      if (me.simpleDomainActive && (me.energy <= 20 || (this.intent !== 'simpleDomain' && Math.random() < 0.08))) {
+        out.domain = true;
         return out;
       }
 
@@ -152,8 +158,12 @@ window.StickFight = window.StickFight || {};
           break;
 
         case 'simpleDomain':
-          if (caps.simpleDomain && !me.techniqueBurnout && me.energy > 18) out.domain = true;
-          else this.intent = 'idle';
+          if (caps.simpleDomain && !me.techniqueBurnout && me.energy > 22) {
+            if (!me.simpleDomainActive) out.domain = true;
+          } else {
+            if (me.simpleDomainActive) out.domain = true;
+            this.intent = 'idle';
+          }
           break;
 
         case 'attackPunch':

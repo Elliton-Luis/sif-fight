@@ -538,37 +538,41 @@ window.StickFight = window.StickFight || {};
       // Unified Domain key handling (Section 6):
       // Forward + Domain edge = Expansion (or Counter-Expansion).
       // Holding Domain without Forward on press edge = Simple Domain (walking forward later won't expand!).
-      // Unified Domain key handling:
-      // - If you already have your own uncontested Domain active, pressing Domain (C / Num6) immediately closes it!
-      // - During a Clash, Forward+Domain or Down+Domain closes yours cleanly.
-      // - Otherwise: Forward+Domain = Expand, Hold Domain = Simple Domain.
+      // Unified Domain key handling (Toggle for Simple Domain!):
+      // - If you already have your own uncontested Domain active, pressing Domain closes it.
+      // - If Simple Domain is ON, pressing Domain toggles it OFF.
+      // - Forward + Domain = Expand Domain.
+      // - Neutral Domain press = Toggle Simple Domain ON.
       if (allowControl && this.buffer.domain > 0) {
         if (hasActiveDomain && (!isClashing || this.isHoldingForward() || this.input.down)) {
           this.buffer.domain = 0;
-          this.domainConsumedForExpansion = true;
           domains.deactivate(this, fx);
-        } else if (this.canAct()) {
-          if (this.isHoldingForward()) {
-            this.buffer.domain = 0;
-            this.domainConsumedForExpansion = true;
-            this.tryRequestDomainExpansion(fx);
-          } else {
-            this.buffer.domain = 0;
-          }
+        } else if (this.simpleDomainActive) {
+          this.buffer.domain = 0;
+          this.simpleDomainActive = false;
+          fx.spawnText(this.x, this.y - 134, 'DOM. SIMPLES OFF', '#94a3b8');
+        } else if (this.isHoldingForward() && this.canAct()) {
+          this.buffer.domain = 0;
+          this.tryRequestDomainExpansion(fx);
+        } else if (
+          this.charDef.capabilities.simpleDomain &&
+          !this.techniqueBurnout &&
+          this.energy > 0 &&
+          this.state !== 'KO' &&
+          (this.canAct() || this.pinnedByRed)
+        ) {
+          this.buffer.domain = 0;
+          this.simpleDomainActive = true;
+          fx.spawnText(this.x, this.y - 134, 'DOM. SIMPLES ON', '#c084fc');
+        } else {
+          this.buffer.domain = 0;
         }
       }
 
-      const canHoldSimpleDomain =
-        allowControl &&
-        this.charDef.capabilities.simpleDomain &&
-        this.input.domain &&
-        !this.domainConsumedForExpansion &&
-        !this.techniqueBurnout &&
-        this.state !== 'KO' &&
-        (this.pinnedByRed || (this.state !== 'HITSTUN' && this.state !== 'KNOCKDOWN')) &&
-        this.energy > 0;
-
-      this.simpleDomainActive = canHoldSimpleDomain;
+      // Auto-disable Simple Domain on KO / Knockdown / Burnout / round freeze
+      if (!allowControl || this.techniqueBurnout || this.state === 'KO' || this.state === 'KNOCKDOWN' || this.energy <= 0) {
+        this.simpleDomainActive = false;
+      }
 
       if (this.simpleDomainActive) {
         this.energy = Math.max(0, this.energy - DOMAIN_SHIELD_DRAIN);
