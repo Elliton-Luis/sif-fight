@@ -465,7 +465,7 @@ window.StickFight = window.StickFight || {};
         p1.state = 'IDLE';
       }
       // Faster energy regen in training for testing spells & Domain Expansion
-      if (p1.state !== 'DOMAIN_SHIELD' && !p1HasDomain) {
+      if (!p1.simpleDomainActive && !p1HasDomain) {
         p1.energy = Math.min(p1.maxEnergy, p1.energy + 0.18);
       }
     } else if (roundPhase === 'FIGHT') {

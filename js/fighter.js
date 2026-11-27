@@ -70,6 +70,7 @@ window.StickFight = window.StickFight || {};
       this.shieldBreakStun = 0;
       this.domainsUsed = 0;
       this.techniqueBurnout = false;
+      this.simpleDomainActive = false;
       this.blackFlashBonus = 0; // Grows continuously while not taking a hit!
 
       this.state = 'IDLE';
@@ -276,7 +277,7 @@ window.StickFight = window.StickFight || {};
     }
 
     isDomainShielding() {
-      return this.state === 'DOMAIN_SHIELD' && this.energy > 0;
+      return this.simpleDomainActive && this.energy > 0 && this.state !== 'KO';
     }
 
     isBlocking(hitLevel, sureHit = false) {
@@ -395,8 +396,26 @@ window.StickFight = window.StickFight || {};
         this.stamina = Math.min(this.maxStamina, this.stamina + 0.45);
       }
 
-      // Passive Cursed Energy regeneration from survival time (boosted inside own Domain so sure-hit spells can be cast!)
-      if (allowControl && this.state !== 'KO' && this.state !== 'DOMAIN_SHIELD') {
+      // Simple Domain can be held while walking/moving/fighting — it is an aura defense against magic!
+      const canHoldSimpleDomain =
+        allowControl &&
+        this.input.domainShield &&
+        !this.techniqueBurnout &&
+        this.state !== 'KO' &&
+        this.state !== 'HITSTUN' &&
+        this.state !== 'KNOCKDOWN' &&
+        this.energy > 0;
+
+      this.simpleDomainActive = canHoldSimpleDomain;
+
+      if (this.simpleDomainActive) {
+        this.energy = Math.max(0, this.energy - DOMAIN_SHIELD_DRAIN);
+        if (this.energy <= 0) {
+          this.simpleDomainActive = false;
+          this.triggerExhaustionKO(fx);
+        }
+      } else if (allowControl && this.state !== 'KO') {
+        // Passive Cursed Energy regeneration from survival time (boosted inside own Domain)
         const regen = hasActiveDomain ? ENERGY_DOMAIN_REGEN : ENERGY_SURVIVAL_REGEN;
         this.energy = Math.min(this.maxEnergy, this.energy + regen);
       }
@@ -458,17 +477,6 @@ window.StickFight = window.StickFight || {};
           this.vx *= 0.82;
           if (this.blockstunFrames <= 0) {
             this.state = this.input.down ? 'CROUCH' : 'IDLE';
-            this.stateFrame = 0;
-          }
-          break;
-
-        case 'DOMAIN_SHIELD':
-          this.vx *= 0.72;
-          this.energy = Math.max(0, this.energy - DOMAIN_SHIELD_DRAIN);
-          if (this.energy <= 0) {
-            this.triggerExhaustionKO(fx);
-          } else if (!allowControl || !this.input.domainShield) {
-            this.state = 'IDLE';
             this.stateFrame = 0;
           }
           break;
@@ -567,14 +575,6 @@ window.StickFight = window.StickFight || {};
         } else {
           fx.spawnText(this.x, this.y - 134, `SEM ENERGIA (${DOMAIN_EXPANSION_REQ})`, '#a855f7');
         }
-      }
-
-      // Simple Domain Shield (disabled during Technique Burnout!)
-      if (this.grounded && this.input.domainShield && !this.techniqueBurnout && this.energy >= 8) {
-        this.state = 'DOMAIN_SHIELD';
-        this.stateFrame = 0;
-        this.vx *= 0.4;
-        return;
       }
 
       if (this.tryBufferedAttack(fx)) return;
