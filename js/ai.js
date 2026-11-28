@@ -92,23 +92,23 @@ window.StickFight = window.StickFight || {};
         }
       }
 
-      // Reactive blocking or Simple Domain when foe attacks / expands domain
-      if ((foe.state === 'ATTACK' && dist < 155) || foeHasDomain) {
+      // Reactive blocking (human-like reaction: ignores first 4f of startup, moderate chance, longer cooldown!)
+      if ((foe.state === 'ATTACK' && foe.stateFrame >= 4 && dist < 150) || foeHasDomain) {
         if (me.canAct() && this.reactionDelay <= 0) {
-          if (foeHasDomain && caps.simpleDomain && !me.techniqueBurnout && me.energy >= 30 && Math.random() < 0.45) {
+          if (foeHasDomain && caps.simpleDomain && !me.techniqueBurnout && me.energy >= 30 && Math.random() < 0.35) {
             this.intent = 'simpleDomain';
-            this.decisionTimer = 24;
-          } else if (foe.state === 'ATTACK' && Math.random() < 0.58) {
+            this.decisionTimer = 26;
+          } else if (foe.state === 'ATTACK' && Math.random() < 0.28) {
             if (foe.currentMove && foe.currentMove.isMagic && caps.simpleDomain && !me.techniqueBurnout && me.energy >= 24) {
               this.intent = 'simpleDomain';
-              this.decisionTimer = 18;
+              this.decisionTimer = 20;
             } else {
               const isLow = foe.currentMove && foe.currentMove.hitLevel === 'low';
               this.intent = isLow ? 'crouchBlock' : 'block';
-              this.decisionTimer = 14;
+              this.decisionTimer = 18;
             }
           }
-          this.reactionDelay = 12;
+          this.reactionDelay = 28;
         }
       }
       if (this.reactionDelay > 0) this.reactionDelay--;

@@ -28,7 +28,7 @@ window.StickFight = window.StickFight || {};
   const RESERVE_CHUNK = 25;
   const REVERSA_HEAL_DELAY = 8;        // 8 frames hold window before Heal activates
   const PARRY_WINDOW = 4;              // 4 frames directional guard precision window
-  const PARRY_COOLDOWN = 22;           // Prevents parry spam
+  const PARRY_COOLDOWN = 34;           // Prevents parry spam across multi-hit strings
   const REINFORCE_COST = 5;            // 5 CE for +25% physical damage
   const BOOGIE_MAX_RANGE = 550;        // Half arena width
 
