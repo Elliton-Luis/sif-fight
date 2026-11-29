@@ -816,6 +816,7 @@ window.StickFight = window.StickFight || {};
       const sumRes = summons.update(p1, p2, fx, projectiles, GROUND_Y, STAGE_LEFT, STAGE_RIGHT, domains);
       if (sumRes.hitstop > 0) hitstopFrames = Math.max(hitstopFrames, sumRes.hitstop);
       if (sumRes.shake > 0) shakeMag = Math.max(shakeMag, sumRes.shake);
+      if (sumRes.banner) showBanner(sumRes.banner, 60);
 
       // Track projectile/summon damage for Domain Clash integrity
       if (p1.hp < prevP1Hp) domains.onFighterDamaged(p1, prevP1Hp - p1.hp, fx);

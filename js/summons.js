@@ -109,7 +109,7 @@ window.StickFight = window.StickFight || {};
       }
 
       if (type === 'bull') {
-        // Piercing Ox charges straight across the stage: HITKILL to ANYONE in its path (even Megumi)!
+        // Piercing Ox warns 1 second (60 frames) before charging straight across the stage!
         this.list.push({
           owner,
           type: 'bull',
@@ -129,10 +129,12 @@ window.StickFight = window.StickFight || {};
           knockbackX: 16,
           knockbackY: -9,
           hitLevel: 'mid',
+          warnFrames: 60,
+          announced: false,
           hitTargets: new Set(),
           hitBarrierSet: new Set(),
           life: 0,
-          maxLife: 110,
+          maxLife: 170,
           hasHit: false,
           alive: true,
         });
@@ -268,11 +270,21 @@ window.StickFight = window.StickFight || {};
             }
           }
         } else if (s.type === 'bull') {
-          // Piercing Ox charges straight across the stage with massive momentum!
-          s.x += s.vx;
-          s.y = groundY;
-          if (s.life % 3 === 0) {
-            fx.spawnDust(s.x - s.facing * 24, groundY, -s.facing * 2, 3);
+          if (!s.announced) {
+            s.announced = true;
+            results.banner = 'O touro celestial está vindo!';
+            fx.spawnText(s.owner.x, s.owner.y - 148, 'O TOURO CELESTIAL ESTÁ VINDO!', '#ef4444');
+          }
+          if (s.warnFrames > 0) {
+            s.warnFrames--;
+            s.y = groundY;
+          } else {
+            // Piercing Ox charges straight across the stage with massive momentum!
+            s.x += s.vx;
+            s.y = groundY;
+            if (s.life % 3 === 0) {
+              fx.spawnDust(s.x - s.facing * 24, groundY, -s.facing * 2, 3);
+            }
           }
         } else if (s.type === 'toad') {
           s.y = groundY;
@@ -374,7 +386,7 @@ window.StickFight = window.StickFight || {};
         }
 
         // Piercing Ox (Bull): HITKILL to ANYONE in its path (both opponent AND Megumi!) + smashes closed barriers!
-        if (s.alive && s.type === 'bull') {
+        if (s.alive && s.type === 'bull' && s.warnFrames <= 0) {
           for (const victim of [p1, p2]) {
             if (victim.state === 'KO' || s.hitTargets.has(victim.id)) continue;
             if (boxesOverlap(hurtbox, victim.getHurtbox())) {
@@ -599,6 +611,19 @@ window.StickFight = window.StickFight || {};
 
     drawBull(ctx, s) {
       const f = s.facing;
+      if (s.warnFrames > 0) {
+        ctx.save();
+        const alpha = 0.35 + 0.45 * Math.abs(Math.sin(s.life * 0.25));
+        ctx.strokeStyle = `rgba(239, 68, 68, ${alpha})`;
+        ctx.setLineDash([12, 8]);
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(s.x, s.y - 28);
+        ctx.lineTo(s.x + f * 950, s.y - 28);
+        ctx.stroke();
+        ctx.restore();
+        return;
+      }
       const gallop = Math.sin(s.life * 0.65) * 12;
 
       ctx.save();
