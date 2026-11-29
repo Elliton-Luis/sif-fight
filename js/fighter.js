@@ -1455,7 +1455,20 @@ window.StickFight = window.StickFight || {};
       }
 
       if (this.grounded) {
-        this.vx *= 0.78;
+        if (m.allowWalk && allowControl) {
+          const walkSpd = (this.charDef.stats.walkFwd || 5.5) * 0.85;
+          if (this.input.right) {
+            this.vx = walkSpd;
+            this.walkCycle += 0.22;
+          } else if (this.input.left) {
+            this.vx = -walkSpd;
+            this.walkCycle -= 0.22;
+          } else {
+            this.vx *= 0.72;
+          }
+        } else {
+          this.vx *= 0.78;
+        }
       } else if (m.air && !this.moveHasHit && !this.moveWasBlocked && moveCtx.opponent && moveCtx.opponent.state !== 'KO') {
         const dx = moveCtx.opponent.x - this.x;
         this.vx += Math.sign(dx) * 0.45;
@@ -2190,57 +2203,60 @@ window.StickFight = window.StickFight || {};
       const m = this.currentMove;
       const total = this.getMoveTotalFrames(m);
       const t = this.stateFrame;
-      const cx = this.joints.fHand ? this.joints.fHand.x : this.x;
-      const cy = this.joints.fHand ? this.joints.fHand.y : this.y - 68;
-      const maxR = m.chainRadius || 260; // 520px diameter
-      let r = maxR;
+      const cx = this.x;
+      const cy = this.y - 72; // Centered directly on Toji's 520px hitbox
+      const maxR = m.chainRadius || 260;
       const windingUp = t < m.startup;
+      let r = maxR;
       if (windingUp) {
-        const p = t / Math.max(1, m.startup);
-        r = 32 + p * (maxR - 32);
+        // Coil tightly near Toji during 1s preparation so visual matches non-active startup
+        r = 28 + Math.sin(t * 0.35) * 8;
       } else if (t > m.startup + m.active) {
         const recP = (t - (m.startup + m.active)) / Math.max(1, total - (m.startup + m.active));
-        r = maxR * Math.max(0.15, 1 - recP);
+        r = maxR * Math.max(0.12, 1 - recP);
       }
-      const speed = windingUp ? 0.35 + (t / Math.max(1, m.startup)) * 0.45 : 0.8;
+      const speed = windingUp ? 0.38 : 0.72;
       const angle = t * speed * this.facing;
 
       ctx.save();
       ctx.translate(cx, cy);
 
-      // Telegraph danger perimeter ring during 1s startup
+      // Telegraph danger perimeter ring during 1s startup (exact 520px diameter)
       if (windingUp) {
-        ctx.strokeStyle = 'rgba(248, 113, 113, 0.45)';
-        ctx.lineWidth = 2;
-        ctx.setLineDash([8, 8]);
+        const pct = t / Math.max(1, m.startup);
+        ctx.strokeStyle = `rgba(248, 113, 113, ${0.25 + pct * 0.55})`;
+        ctx.lineWidth = 2.5;
+        ctx.setLineDash([10, 8]);
         ctx.beginPath();
-        ctx.ellipse(0, 0, maxR, maxR * 0.38, 0, 0, Math.PI * 2);
+        ctx.ellipse(0, 0, maxR, 82, 0, 0, Math.PI * 2);
         ctx.stroke();
         ctx.setLineDash([]);
       }
 
-      // Outer motion-blur slash arcs (crimson-gold tip glow during active sweep!)
+      // Outer motion-blur slash arcs
       ctx.shadowColor = windingUp ? '#cbd5e1' : '#f8fafc';
       ctx.shadowBlur = windingUp ? 8 : 16;
       for (let ring = 0; ring < 2; ring++) {
         const rr = r * (ring === 0 ? 1 : 0.72);
+        const ry = rr * (windingUp ? 0.55 : 0.34);
         ctx.strokeStyle = ring === 0
-          ? (windingUp ? 'rgba(226, 232, 240, 0.5)' : 'rgba(248, 250, 252, 0.88)')
-          : 'rgba(148, 163, 184, 0.45)';
-        ctx.lineWidth = ring === 0 ? (windingUp ? 3 : 5) : 2.5;
+          ? (windingUp ? 'rgba(226, 232, 240, 0.65)' : 'rgba(248, 250, 252, 0.9)')
+          : 'rgba(148, 163, 184, 0.5)';
+        ctx.lineWidth = ring === 0 ? (windingUp ? 3 : 5.5) : 2.5;
         ctx.beginPath();
-        ctx.ellipse(0, 0, rr, rr * 0.38, 0, angle - 2.3, angle + 0.35);
+        ctx.ellipse(0, 0, rr, ry, 0, angle - 2.3, angle + 0.35);
         ctx.stroke();
       }
 
-      // Spiral metallic chain links from hand to spinning blade tip
-      const links = 18;
+      // Spiral metallic chain links from Toji to spinning blade tip
+      const links = windingUp ? 8 : 18;
+      const ryScale = windingUp ? 0.55 : 0.34;
       for (let i = 1; i <= links; i++) {
         const frac = i / links;
-        const la = angle - (1 - frac) * 1.15 * this.facing;
+        const la = angle - (1 - frac) * 1.0 * this.facing;
         const lr = r * frac;
         const lx = Math.cos(la) * lr;
-        const ly = Math.sin(la) * lr * 0.38;
+        const ly = Math.sin(la) * lr * ryScale;
         ctx.save();
         ctx.translate(lx, ly);
         ctx.rotate(la + Math.PI * 0.5);
@@ -2254,7 +2270,7 @@ window.StickFight = window.StickFight || {};
 
       // Spinning Spear/Dagger tip at outer edge
       const tipX = Math.cos(angle) * r;
-      const tipY = Math.sin(angle) * r * 0.38;
+      const tipY = Math.sin(angle) * r * ryScale;
       ctx.translate(tipX, tipY);
       ctx.rotate(angle + (this.facing >= 0 ? 0.35 : -0.35));
       ctx.fillStyle = '#f8fafc';

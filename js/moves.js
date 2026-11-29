@@ -1101,12 +1101,13 @@ window.StickFight = window.StickFight || {};
 
     thousandMileChain: {
       name: 'CORRENTE DE MIL MILHAS',
-      startup: 60, // 1s windup spin animation
-      active: 16,
-      recovery: 16,
+      startup: 60, // 1s windup before unleashing
+      active: 36,
+      recovery: 14,
       damage: 10, // Scales up to 28 HP at outer tip
       chainTipScale: true,
       chainRadius: 260,
+      allowWalk: true,
       cancelsProjectiles: true,
       hitsObstacles: true,
       hitstun: 26,
@@ -1118,9 +1119,9 @@ window.StickFight = window.StickFight || {};
       isCursedMelee: true,
       staminaPctCost: 0.16,
       hitLevel: 'mid',
-      hitbox: { x: -260, y: -160, w: 520, h: 160 },
+      hitbox: { x: -260, y: -170, w: 520, h: 170 },
       cooldown: 34,
-      windupPose: 'backfistWindup',
+      windupPose: 'bowDrawPose',
       activePose: 'castPose',
       trailJoint: 'fHand',
       cancelOnHit: [],
