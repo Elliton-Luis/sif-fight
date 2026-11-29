@@ -944,6 +944,8 @@ window.StickFight = window.StickFight || {};
         if (this.input.reversa && techs.reversa) {
           chosen = techs.reversa;
           this.reversaConsumed = true; // Never accidentally heal during Reversal!
+        } else if (!this.grounded && techs.air) {
+          chosen = techs.air;
         } else if (this.input.down && techs.down) {
           chosen = techs.down;
         } else if (this.isHoldingForward() && techs.forward) {

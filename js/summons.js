@@ -224,19 +224,15 @@ window.StickFight = window.StickFight || {};
             s.y = groundY;
           }
         } else if (s.type === 'nue') {
-          // Red Owl flies overhead toward opponent's X, locks onto where they are, and drops a lightning bolt!
-          const aimX = s.strikeX !== null ? s.strikeX : target.x;
-          const dx = aimX - s.x;
+          // Red Owl flies overhead toward opponent's X, hovers, and drops a lightning bolt straight from itself (hits anyone underneath!)
+          const dx = target.x - s.x;
           if (s.life < 22) {
             s.vx = Math.max(-13, Math.min(13, dx * 0.14));
             s.facing = dx >= 0 ? 1 : -1;
             s.x += s.vx;
           } else if (s.life === 22) {
-            // Lock lightning strike position where the opponent is!
-            s.strikeX = target.x;
-            s.vx *= 0.25;
-          } else {
-            s.x += s.vx * 0.4;
+            s.strikeX = s.x;
+            s.vx = 0;
           }
           s.y = groundY - 220 + Math.sin(s.life * 0.35) * 6;
 
@@ -247,22 +243,25 @@ window.StickFight = window.StickFight || {};
             results.shake = Math.max(results.shake, 9);
 
             const boltBox = { x: s.strikeX - 38, y: s.y, w: 76, h: groundY - s.y + 10 };
-            if (target.state !== 'KO' && boxesOverlap(boltBox, target.getHurtbox())) {
-              s.hasHit = true;
-              const res = target.receiveHit({
-                damage: s.damage,
-                hitstun: s.hitstun,
-                blockstun: s.blockstun,
-                hitstop: s.hitstop,
-                knockbackX: s.knockbackX,
-                knockbackY: s.knockbackY,
-                heavy: true,
-                hitLevel: 'overhead',
-                isSummon: true,
-              }, s.owner, fx, false);
-              if (res) {
-                results.hitstop = Math.max(results.hitstop, res.hitstop);
-                results.shake = Math.max(results.shake, res.shake);
+            for (const victim of [p1, p2]) {
+              if (victim.state === 'KO') continue;
+              if (boxesOverlap(boltBox, victim.getHurtbox())) {
+                s.hasHit = true;
+                const res = victim.receiveHit({
+                  damage: s.damage,
+                  hitstun: s.hitstun,
+                  blockstun: s.blockstun,
+                  hitstop: s.hitstop,
+                  knockbackX: s.knockbackX,
+                  knockbackY: s.knockbackY,
+                  heavy: true,
+                  hitLevel: 'overhead',
+                  isSummon: true,
+                }, s.owner, fx, false);
+                if (res) {
+                  results.hitstop = Math.max(results.hitstop, res.hitstop);
+                  results.shake = Math.max(results.shake, res.shake);
+                }
               }
             }
             if (domains) {
