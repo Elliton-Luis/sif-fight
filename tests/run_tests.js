@@ -419,6 +419,24 @@ test('leaveOneHp specials deal (maxHp - 1) damage: full HP survives at 1, damage
   assert.strictEqual(m.p2.hp, 0, 'Opponent below 100% HP should die immediately');
 });
 
+test('AI pickCharacterTech selects valid character-specific techniques for all 10 fighters', () => {
+  const ai = new SF.AIController();
+  for (const id of SF.Characters.ROSTER_ORDER) {
+    const m = makeMatch(id, 'itadori');
+    m.p1.energy = 80;
+    m.p1.stamina = 100;
+    const style = m.p1.charDef.aiStyle;
+    let picked = null;
+    for (let i = 0; i < 30 && !picked; i++) {
+      picked = ai.pickCharacterTech(m.p1, m.p2, 165, style);
+    }
+    assert(picked, `Expected ${id} (${style}) to pick a valid technique`);
+    if (id === 'megumi') {
+      assert(picked !== 'techForward' && picked !== 'techBack', 'Megumi AI must not pick nonexistent forward/back techs');
+    }
+  }
+});
+
 let passed = 0;
 let failed = 0;
 for (const t of tests) {

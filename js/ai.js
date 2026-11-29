@@ -120,9 +120,10 @@ window.StickFight = window.StickFight || {};
         this.healHoldCounter = 0;
       }
 
-      // Escape Gogo's Red Orb wall crush using Simple Domain (toggle) or Dash
+      // Escape Gogo's Red Orb wall crush using Simple Domain / Cesto / Amplification or Dash
+      const hasDomainShield = Boolean(caps.simpleDomain || caps.hollowWickerBasket || caps.domainAmplification);
       if (me.pinnedByRed) {
-        if (caps.simpleDomain && !me.simpleDomainActive && !me.techniqueBurnout && me.energy >= 22 && Math.random() < 0.16) {
+        if (hasDomainShield && !me.simpleDomainActive && !me.techniqueBurnout && me.energy >= 22 && Math.random() < 0.16) {
           out.domain = true;
         } else if (me.stamina >= 34 && Math.random() < 0.14) {
           out.dash = true;
@@ -181,11 +182,11 @@ window.StickFight = window.StickFight || {};
       // Reactive blocking (scaled by difficulty)
       if ((foe.state === 'ATTACK' && foe.stateFrame >= cfg.minStartupFrame && dist < 150) || foeHasDomain) {
         if (me.canAct() && this.reactionDelay <= 0) {
-          if (foeHasDomain && caps.simpleDomain && !me.techniqueBurnout && me.energy >= 30 && Math.random() < cfg.sdChance) {
+          if (foeHasDomain && hasDomainShield && !me.techniqueBurnout && me.energy >= 30 && Math.random() < cfg.sdChance) {
             this.intent = 'simpleDomain';
             this.decisionTimer = 26;
           } else if (foe.state === 'ATTACK' && Math.random() < cfg.blockChance) {
-            if (foe.currentMove && foe.currentMove.isMagic && caps.simpleDomain && !me.techniqueBurnout && me.energy >= 24) {
+            if (foe.currentMove && foe.currentMove.isMagic && hasDomainShield && !me.techniqueBurnout && me.energy >= 24) {
               this.intent = 'simpleDomain';
               this.decisionTimer = 20;
             } else {
@@ -254,7 +255,7 @@ window.StickFight = window.StickFight || {};
           break;
 
         case 'simpleDomain':
-          if (caps.simpleDomain && !me.techniqueBurnout && me.energy > 22) {
+          if (hasDomainShield && !me.techniqueBurnout && me.energy > 22) {
             if (!me.simpleDomainActive) out.domain = true;
           } else {
             if (me.simpleDomainActive) out.domain = true;
@@ -296,37 +297,57 @@ window.StickFight = window.StickFight || {};
           break;
 
         case 'techNeutral':
-          out.technique = true;
-          this.intent = 'idle';
-          this.decisionTimer = 24;
+          if (me.canAct()) {
+            out.technique = true;
+            this.intent = 'idle';
+            this.decisionTimer = 20;
+          }
           break;
 
         case 'techForward':
-          out[fwdKey] = true;
-          out.technique = true;
-          this.intent = 'idle';
-          this.decisionTimer = 28;
+          if (me.canAct()) {
+            out[fwdKey] = true;
+            out.technique = true;
+            this.intent = 'idle';
+            this.decisionTimer = 24;
+          }
           break;
 
         case 'techReversa':
-          out.reversa = true;
-          out.technique = true;
-          this.intent = 'idle';
-          this.decisionTimer = 28;
+          if (me.canAct()) {
+            out.reversa = true;
+            out.technique = true;
+            this.intent = 'idle';
+            this.decisionTimer = 24;
+          }
           break;
 
         case 'techDown':
-          out.down = true;
-          out.technique = true;
-          this.intent = 'idle';
-          this.decisionTimer = 24;
+          if (me.canAct()) {
+            out.down = true;
+            out.technique = true;
+            this.intent = 'idle';
+            this.decisionTimer = 22;
+          }
           break;
 
         case 'techBack':
-          out[backKey] = true;
-          out.technique = true;
-          this.intent = 'idle';
-          this.decisionTimer = 22;
+          if (me.canAct()) {
+            out[backKey] = true;
+            out.technique = true;
+            this.intent = 'idle';
+            this.decisionTimer = 20;
+          }
+          break;
+
+        case 'jumpTech':
+          if (me.grounded) {
+            out.up = true;
+          } else {
+            out.technique = true;
+            this.intent = 'idle';
+            this.decisionTimer = 22;
+          }
           break;
 
         case 'jumpIn':
@@ -354,6 +375,102 @@ window.StickFight = window.StickFight || {};
       return out;
     }
 
+    canUseMove(me, moveKey) {
+      if (!moveKey) return false;
+      const move = SF.MOVES && SF.MOVES[moveKey];
+      if (!move) return false;
+      if (me.techniqueBurnout || me.hasStatus('confiscation') || me.magicCooldown > 0) return false;
+      if (move.isUltimate && me.ultimateUsed) return false;
+      if (move.isTransformation && me.transformationUsed) return false;
+      const hasCE = !me.hasCursedEnergy || me.hasCursedEnergy();
+      if (hasCE) {
+        if (me.hasStatus('jackpot')) return true;
+        const req = move.minEnergyReq || move.energyCost || 0;
+        return me.energy >= req;
+      }
+      const stamReq = move.minStaminaReq || move.staminaCost || 0;
+      return me.stamina >= stamReq;
+    }
+
+    pickCharacterTech(me, foe, dist, style) {
+      const techs = me.charDef.techniques || {};
+
+      if (style === 'kashimo') {
+        const ch = foe.getStatus('electricCharge');
+        if (ch && ch.stacks >= 5 && this.canUseMove(me, techs.neutral)) return 'techNeutral';
+        if (!me.transformationUsed && me.energy >= 60 && (me.hp < me.maxHp * 0.45 || foe.hp < foe.maxHp * 0.35) && Math.random() < 0.25) return 'techDown';
+        if (dist > 120 && dist < 340 && this.canUseMove(me, techs.forward) && Math.random() < 0.55) return 'techForward';
+        if (dist > 160 && this.canUseMove(me, techs.back) && Math.random() < 0.4) return 'techBack';
+        return null;
+      }
+
+      if (style === 'higuruma') {
+        if (me.hasStatus('executionerSword') && dist < 150 && this.canUseMove(me, techs.down)) return 'techDown';
+        if (foe.state === 'ATTACK' && dist < 130 && this.canUseMove(me, techs.back) && Math.random() < 0.4) return 'techBack';
+        if (dist > 130 && dist < 300 && this.canUseMove(me, techs.forward) && Math.random() < 0.55) return 'techForward';
+        if (dist <= 160 && this.canUseMove(me, techs.neutral)) return 'techNeutral';
+        return null;
+      }
+
+      if (style === 'hakari') {
+        if (!me.hasStatus('roughEnergy') && dist > 130 && this.canUseMove(me, techs.back) && Math.random() < 0.45) return 'techBack';
+        if (dist > 110 && dist < 290 && this.canUseMove(me, techs.forward) && Math.random() < 0.5) return 'techForward';
+        if (dist > 140 && this.canUseMove(me, techs.neutral)) return 'techNeutral';
+        return null;
+      }
+
+      if (style === 'choso') {
+        if (!me.hasStatus('redScale') && dist < 180 && this.canUseMove(me, techs.back) && Math.random() < 0.4) return 'techBack';
+        if (dist > 120 && dist < 300 && this.canUseMove(me, techs.down) && Math.random() < 0.35) return 'techDown';
+        if (dist > 140 && this.canUseMove(me, techs.forward) && Math.random() < 0.5) return 'techForward';
+        if (dist > 180 && this.canUseMove(me, techs.neutral)) return 'techNeutral';
+        return null;
+      }
+
+      if (style === 'summoner') {
+        const r = Math.random();
+        if (dist > 180 && r < 0.32 && this.canUseMove(me, techs.down)) return 'techDown';
+        if (dist > 130 && r < 0.65 && this.canUseMove(me, techs.air)) return 'jumpTech';
+        if (this.canUseMove(me, techs.neutral)) return 'techNeutral';
+        return null;
+      }
+
+      if (style === 'trickster') {
+        if (dist > 160 && this.canUseMove(me, techs.forward) && Math.random() < 0.42) return 'techForward';
+        if (dist > 130 && this.canUseMove(me, techs.neutral) && Math.random() < 0.45) return 'techNeutral';
+        if (dist < 130 && this.canUseMove(me, techs.down) && Math.random() < 0.25) return 'techDown';
+        if (dist > 140 && this.canUseMove(me, techs.back) && Math.random() < 0.2) return 'techBack';
+        return null;
+      }
+
+      if (style === 'toji') {
+        if (!me.ultimateUsed && dist < 120 && this.canUseMove(me, techs.down) && Math.random() < 0.45) return 'techDown';
+        if (dist > 150 && dist < 340 && this.canUseMove(me, techs.back) && Math.random() < 0.5) return 'techBack';
+        if (dist <= 155 && this.canUseMove(me, techs.forward) && (foe.charDef.capabilities.reversa || Math.random() < 0.5)) return 'techForward';
+        if (dist <= 155 && this.canUseMove(me, techs.neutral)) return 'techNeutral';
+        return null;
+      }
+
+      if (style === 'zoning') {
+        if (dist > 160 && techs.reversa && this.canUseMove(me, techs.reversa) && Math.random() < 0.48) return 'techReversa';
+        if (dist > 140 && this.canUseMove(me, techs.neutral)) return 'techNeutral';
+        return null;
+      }
+
+      if (style === 'rushdown') {
+        if (dist > 160 && this.canUseMove(me, techs.forward) && Math.random() < 0.45) return 'techForward';
+        if (dist > 115 && this.canUseMove(me, techs.neutral)) return 'techNeutral';
+        return null;
+      }
+
+      // brawler (Itadori) & fallback
+      if (dist <= 170) {
+        if (this.canUseMove(me, techs.forward) && Math.random() < 0.45) return 'techForward';
+        if (this.canUseMove(me, techs.neutral)) return 'techNeutral';
+      }
+      return null;
+    }
+
     pickIntent(me, foe, dist, style) {
       if (!foe.grounded && dist < 130 && me.grounded && Math.random() < 0.5) {
         this.intent = 'attackUpper';
@@ -361,84 +478,34 @@ window.StickFight = window.StickFight || {};
         return;
       }
 
-      const hasCE = !me.hasCursedEnergy || me.hasCursedEnergy();
-      const canCast = !me.techniqueBurnout && !me.hasStatus('confiscation') && me.magicCooldown <= 0 && (hasCE ? (me.energy >= 24 || me.hasStatus('jackpot')) : me.stamina >= 35);
-      const techs = me.charDef.techniques || {};
-
-      // Character-specific tactical priorities
-      if (style === 'kashimo') {
-        const ch = foe.getStatus('electricCharge');
-        if (canCast && ch && ch.stacks >= 5 && dist <= 1800 && Math.random() < 0.75) {
-          this.intent = 'techNeutral';
-          this.decisionTimer = 14;
-          return;
-        }
-        if (canCast && !me.transformationUsed && me.energy >= 60 && (me.hp < me.maxHp * 0.45 || foe.hp < foe.maxHp * 0.35) && Math.random() < 0.08) {
-          this.intent = 'techDown';
-          this.decisionTimer = 16;
-          return;
-        }
-      } else if (style === 'higuruma') {
-        if (canCast && me.hasStatus('executionerSword') && dist < 130 && Math.random() < 0.65) {
-          this.intent = 'techDown';
-          this.decisionTimer = 16;
-          return;
-        }
-      } else if (style === 'toji') {
-        if (canCast && !me.ultimateUsed && me.stamina >= me.maxStamina * 0.8 && dist < 110 && Math.random() < 0.35) {
-          this.intent = 'techDown';
-          this.decisionTimer = 16;
-          return;
-        }
-        if (canCast && foe.charDef.capabilities.reversa && dist < 140 && Math.random() < 0.35) {
-          this.intent = 'techForward'; // Soul Split Katana vs healers
-          this.decisionTimer = 14;
+      // Try character-specific technique first based on range & resources
+      const techChance = dist > 220 ? 0.45 : (dist > 115 ? 0.36 : 0.28);
+      if (Math.random() < techChance) {
+        const picked = this.pickCharacterTech(me, foe, dist, style);
+        if (picked) {
+          this.intent = picked;
+          this.decisionTimer = picked === 'jumpTech' ? 24 : 16;
           return;
         }
       }
 
-      // Style-specific range & technique choices
+      // Movement & physical footsies by distance
       if (dist > 220) {
         const r = Math.random();
-        if (canCast && r < (style === 'summoner' || style === 'zoning' || style === 'choso' ? 0.38 : 0.24)) {
-          if (style === 'zoning' && techs.reversa && me.energy >= 44 && Math.random() < 0.45) {
-            this.intent = 'techReversa';
-          } else if (style === 'summoner') {
-            const sr = Math.random();
-            this.intent = sr < 0.45 ? 'techNeutral' : (sr < 0.8 ? 'techForward' : 'techDown');
-          } else if (style === 'choso') {
-            const cr = Math.random();
-            this.intent = cr < 0.4 ? 'techForward' : (cr < 0.75 ? 'techNeutral' : 'techDown');
-          } else if (style === 'trickster' || style === 'toji' || style === 'kashimo') {
-            this.intent = Math.random() < 0.5 ? 'techForward' : 'techBack';
-          } else if (techs.forward && Math.random() < 0.4) {
-            this.intent = 'techForward';
-          } else {
-            this.intent = 'techNeutral';
-          }
-          this.decisionTimer = 16;
-          return;
-        }
-        this.intent = r < 0.76 ? 'approach' : (r < 0.9 ? 'jumpIn' : 'idle');
-        this.decisionTimer = 16 + Math.floor(Math.random() * 14);
+        this.intent = r < 0.78 ? 'approach' : (r < 0.92 ? 'jumpIn' : 'idle');
+        this.decisionTimer = 14 + Math.floor(Math.random() * 12);
         return;
       }
 
       if (dist > 115) {
         const r = Math.random();
-        if (style === 'summoner' && r < 0.28) {
-          this.intent = canCast ? 'techBack' : 'retreat';
-          this.decisionTimer = 14;
-        } else if (canCast && style === 'brawler' && r < 0.32) {
-          this.intent = Math.random() < 0.5 ? 'techNeutral' : 'techForward';
-          this.decisionTimer = 12;
-        } else if (r < 0.42) {
+        if (r < 0.45) {
           this.intent = 'approach';
-          this.decisionTimer = 12 + Math.floor(Math.random() * 10);
-        } else if (r < 0.65) {
+          this.decisionTimer = 11 + Math.floor(Math.random() * 9);
+        } else if (r < 0.72) {
           this.intent = 'attackDoubleKick';
           this.decisionTimer = 10;
-        } else if (r < 0.82) {
+        } else if (r < 0.88) {
           this.intent = 'jumpIn';
           this.decisionTimer = 12;
         } else {
@@ -453,19 +520,16 @@ window.StickFight = window.StickFight || {};
       if ((foe.state === 'BLOCK' || foe.state === 'CROUCH_BLOCK') && r < 0.35) {
         this.intent = 'attackThrow';
         this.decisionTimer = 10;
-      } else if (canCast && style === 'brawler' && r < 0.35) {
-        this.intent = Math.random() < 0.6 ? 'techNeutral' : 'techForward';
-        this.decisionTimer = 10;
-      } else if (r < 0.42) {
+      } else if (r < 0.44) {
         this.intent = 'attackPunch';
         this.decisionTimer = 8;
-      } else if (r < 0.6) {
+      } else if (r < 0.62) {
         this.intent = 'attackSweep';
         this.decisionTimer = 10;
-      } else if (r < 0.76) {
+      } else if (r < 0.8) {
         this.intent = 'attackDoubleKick';
         this.decisionTimer = 12;
-      } else if (r < 0.88) {
+      } else if (r < 0.9) {
         this.intent = 'block';
         this.decisionTimer = 14;
       } else {
