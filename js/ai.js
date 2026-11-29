@@ -6,6 +6,7 @@ window.StickFight = window.StickFight || {};
       reactDelay: 56,
       minStartupFrame: 7,
       blockChance: 0.08,
+      parryChance: 0,
       sdChance: 0.14,
       comboChance: 0.24,
       healChance: 0.008,
@@ -17,6 +18,7 @@ window.StickFight = window.StickFight || {};
       reactDelay: 38,
       minStartupFrame: 5,
       blockChance: 0.18,
+      parryChance: 0.02,
       sdChance: 0.25,
       comboChance: 0.45,
       healChance: 0.016,
@@ -28,6 +30,7 @@ window.StickFight = window.StickFight || {};
       reactDelay: 26,
       minStartupFrame: 4,
       blockChance: 0.28,
+      parryChance: 0.12,
       sdChance: 0.36,
       comboChance: 0.70,
       healChance: 0.028,
@@ -39,6 +42,7 @@ window.StickFight = window.StickFight || {};
       reactDelay: 14,
       minStartupFrame: 2,
       blockChance: 0.44,
+      parryChance: 0.24,
       sdChance: 0.55,
       comboChance: 0.88,
       healChance: 0.045,
@@ -186,8 +190,13 @@ window.StickFight = window.StickFight || {};
               this.decisionTimer = 20;
             } else {
               const isLow = foe.currentMove && foe.currentMove.hitLevel === 'low';
-              this.intent = isLow ? 'crouchBlock' : 'block';
-              this.decisionTimer = 18;
+              if (!isLow && Math.random() < (cfg.parryChance || 0)) {
+                this.intent = 'parry';
+                this.decisionTimer = 8;
+              } else {
+                this.intent = isLow ? 'crouchBlock' : 'block';
+                this.decisionTimer = 18;
+              }
             }
           }
           this.reactionDelay = cfg.reactDelay;
@@ -232,12 +241,16 @@ window.StickFight = window.StickFight || {};
           break;
 
         case 'block':
-          out[backKey] = true;
+          out.guard = true;
           break;
 
         case 'crouchBlock':
-          out[backKey] = true;
+          out.guard = true;
           out.down = true;
+          break;
+
+        case 'parry':
+          out[backKey] = true;
           break;
 
         case 'simpleDomain':
