@@ -901,7 +901,7 @@ window.StickFight = window.StickFight || {};
       moves: [
         { title: 'Lança Invertida do Céu', keys: ['R'], p2Keys: ['Num4'], desc: '14% Stamina (16 HP). Anula projéteis amaldiçoados que tocarem a hitbox da lança.', anim: 'spear', color: '#cbd5e1' },
         { title: 'Katana Divisora de Almas', keys: ['Frente', 'R'], p2Keys: ['Frente', 'Num4'], desc: '20% Stamina (22 HP). Reduz a cura do adversário em 60% por 5 segundos.', anim: 'gavel', color: '#94a3b8' },
-        { title: 'Corrente de Mil Milhas', keys: ['Trás', 'R'], p2Keys: ['Trás', 'Num4'], desc: '16% Stamina (14 HP). Gira a corrente ao redor do corpo atingindo 330px de diâmetro!', anim: 'chain', color: '#e2e8f0' },
+        { title: 'Corrente de Mil Milhas', keys: ['Trás', 'R'], p2Keys: ['Trás', 'Num4'], desc: '16% Stamina. Prepara por 1s e gira em 520px de diâmetro acertando tudo no alcance (10→28 HP na ponta!).', anim: 'chain', color: '#e2e8f0' },
         { title: 'Caçador de Feiticeiros (1x)', keys: ['S', 'R'], p2Keys: ['↓', 'Num4'], desc: 'Req 65% Stamina. Investida rápida de 48 HP que continua apenas se o 1º golpe acertar!', anim: 'sorcererKiller', color: '#f97316' },
       ],
     },
@@ -1490,6 +1490,9 @@ window.StickFight = window.StickFight || {};
     const p2Priority = p2Air && !p1Air;
 
     const applyHit1 = () => {
+      if (p1Hit && p1Hit.hitData.hitsObstacles) {
+        obstacles.damageObstaclesInBox(p1Hit.box, 14, fx);
+      }
       if (p1Hit && boxesOverlap(p1Hit.box, p2Hurt)) {
         const res = p2.receiveHit(p1Hit.hitData, p1, fx, p1SureHit, p1Hit.reinforced);
         if (res) {
@@ -1508,6 +1511,9 @@ window.StickFight = window.StickFight || {};
     };
 
     const applyHit2 = () => {
+      if (p2Hit && p2Hit.hitData.hitsObstacles) {
+        obstacles.damageObstaclesInBox(p2Hit.box, 14, fx);
+      }
       if (p2Hit && boxesOverlap(p2Hit.box, p1Hurt)) {
         const res = p1.receiveHit(p2Hit.hitData, p2, fx, p2SureHit, p2Hit.reinforced);
         if (res) {

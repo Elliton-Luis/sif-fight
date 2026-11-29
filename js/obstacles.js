@@ -42,6 +42,19 @@ window.StickFight = window.StickFight || {};
       return null;
     }
 
+    damageObstaclesInBox(box, dmg, fx) {
+      if (!box) return;
+      for (const ob of this.list) {
+        if (!ob.alive || ob.hitCooldown > 0) continue;
+        const left = ob.x - ob.w * 0.5;
+        const right = ob.x + ob.w * 0.5;
+        const top = ob.y - ob.h;
+        if (box.x < right && box.x + box.w > left && box.y < ob.y && box.y + box.h > top) {
+          this.damageObstacle(ob, dmg, fx);
+        }
+      }
+    }
+
     damageObstacle(ob, dmg, fx) {
       if (!ob || !ob.alive) return;
       ob.hp -= dmg;

@@ -479,6 +479,26 @@ test('Fighters cannot get stuck in ceiling or float after Boogie Woogie swap', (
   assert(m.p1.grounded && m.p2.grounded, 'Both fighters should fall back to ground and never float');
 });
 
+test('Togi Thousand Mile Chain has 1s startup, 520px diameter, and scales damage toward the tip', () => {
+  const mClose = makeMatch('toji', 'gogo');
+  const mTip = makeMatch('toji', 'gogo');
+  const chainHit = SF.MOVES.thousandMileChain;
+  assert.strictEqual(chainHit.startup, 60, 'Chain should have 60-frame (1s) startup');
+  assert.strictEqual(chainHit.hitbox.w, 520, 'Chain should cover 520px diameter');
+
+  mClose.p1.x = 1000;
+  mClose.p2.x = 1020; // Close to Toji
+  mClose.p2.receiveHit(chainHit, mClose.p1, mClose.fx, true, false);
+  const closeDmg = 100 - mClose.p2.hp;
+
+  mTip.p1.x = 1000;
+  mTip.p2.x = 1245; // Near outer tip (245px away)
+  mTip.p2.receiveHit(chainHit, mTip.p1, mTip.fx, true, false);
+  const tipDmg = 100 - mTip.p2.hp;
+
+  assert(tipDmg > closeDmg + 10, `Tip damage (${tipDmg}) should be much higher than close damage (${closeDmg})`);
+});
+
 let passed = 0;
 let failed = 0;
 for (const t of tests) {

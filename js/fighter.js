@@ -1798,6 +1798,16 @@ window.StickFight = window.StickFight || {};
         baseDmg *= 1.2;
       }
 
+      // Toji's Spinning Chain: the closer to the outer tip, the higher the damage (10 -> 28 HP)!
+      if (hitData.chainTipScale && attacker) {
+        const radius = hitData.chainRadius || 260;
+        const frac = Math.min(1, Math.abs(this.x - attacker.x) / radius);
+        baseDmg = Math.round(10 + 18 * frac);
+        if (frac >= 0.72) {
+          fx.spawnText(this.x, this.y - 148, 'PONTA DA CORRENTE!', '#facc15');
+        }
+      }
+
       // Itadori's Soul Sanctuary domain intensifies soul impact on physical hits!
       if (isPhysical && attacker.inOwnDomain && attacker.charDef.domain && attacker.charDef.domain.type === 'soulSanctuary') {
         baseDmg += attacker.charDef.domain.soulBonusDmg || 2;
@@ -2182,63 +2192,79 @@ window.StickFight = window.StickFight || {};
       const t = this.stateFrame;
       const cx = this.joints.fHand ? this.joints.fHand.x : this.x;
       const cy = this.joints.fHand ? this.joints.fHand.y : this.y - 68;
-      const maxR = 165; // 330px diameter
+      const maxR = m.chainRadius || 260; // 520px diameter
       let r = maxR;
-      if (t < m.startup) {
-        r = 28 + (t / Math.max(1, m.startup)) * (maxR - 28);
+      const windingUp = t < m.startup;
+      if (windingUp) {
+        const p = t / Math.max(1, m.startup);
+        r = 32 + p * (maxR - 32);
       } else if (t > m.startup + m.active) {
         const recP = (t - (m.startup + m.active)) / Math.max(1, total - (m.startup + m.active));
         r = maxR * Math.max(0.15, 1 - recP);
       }
-      const angle = t * 0.62 * this.facing;
+      const speed = windingUp ? 0.35 + (t / Math.max(1, m.startup)) * 0.45 : 0.8;
+      const angle = t * speed * this.facing;
 
       ctx.save();
       ctx.translate(cx, cy);
 
-      // Outer motion-blur slash arcs (330px diameter)
-      ctx.shadowColor = '#cbd5e1';
-      ctx.shadowBlur = 14;
+      // Telegraph danger perimeter ring during 1s startup
+      if (windingUp) {
+        ctx.strokeStyle = 'rgba(248, 113, 113, 0.45)';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([8, 8]);
+        ctx.beginPath();
+        ctx.ellipse(0, 0, maxR, maxR * 0.38, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      // Outer motion-blur slash arcs (crimson-gold tip glow during active sweep!)
+      ctx.shadowColor = windingUp ? '#cbd5e1' : '#f8fafc';
+      ctx.shadowBlur = windingUp ? 8 : 16;
       for (let ring = 0; ring < 2; ring++) {
         const rr = r * (ring === 0 ? 1 : 0.72);
-        ctx.strokeStyle = ring === 0 ? 'rgba(226, 232, 240, 0.75)' : 'rgba(148, 163, 184, 0.45)';
-        ctx.lineWidth = ring === 0 ? 4.5 : 2.5;
+        ctx.strokeStyle = ring === 0
+          ? (windingUp ? 'rgba(226, 232, 240, 0.5)' : 'rgba(248, 250, 252, 0.88)')
+          : 'rgba(148, 163, 184, 0.45)';
+        ctx.lineWidth = ring === 0 ? (windingUp ? 3 : 5) : 2.5;
         ctx.beginPath();
-        ctx.ellipse(0, 0, rr, rr * 0.42, 0, angle - 2.1, angle + 0.35);
+        ctx.ellipse(0, 0, rr, rr * 0.38, 0, angle - 2.3, angle + 0.35);
         ctx.stroke();
       }
 
       // Spiral metallic chain links from hand to spinning blade tip
-      const links = 14;
+      const links = 18;
       for (let i = 1; i <= links; i++) {
         const frac = i / links;
-        const la = angle - (1 - frac) * 1.1 * this.facing;
+        const la = angle - (1 - frac) * 1.15 * this.facing;
         const lr = r * frac;
         const lx = Math.cos(la) * lr;
-        const ly = Math.sin(la) * lr * 0.42;
+        const ly = Math.sin(la) * lr * 0.38;
         ctx.save();
         ctx.translate(lx, ly);
         ctx.rotate(la + Math.PI * 0.5);
         ctx.strokeStyle = i % 2 === 0 ? '#e2e8f0' : '#94a3b8';
-        ctx.lineWidth = 2.4;
+        ctx.lineWidth = 2.6;
         ctx.beginPath();
-        ctx.ellipse(0, 0, 5.2, 2.8, 0, 0, Math.PI * 2);
+        ctx.ellipse(0, 0, 6.2, 3.2, 0, 0, Math.PI * 2);
         ctx.stroke();
         ctx.restore();
       }
 
-      // Spinning blade tip at outer edge
+      // Spinning Spear/Dagger tip at outer edge
       const tipX = Math.cos(angle) * r;
-      const tipY = Math.sin(angle) * r * 0.42;
+      const tipY = Math.sin(angle) * r * 0.38;
       ctx.translate(tipX, tipY);
-      ctx.rotate(angle + (this.facing >= 0 ? 0.4 : -0.4));
+      ctx.rotate(angle + (this.facing >= 0 ? 0.35 : -0.35));
       ctx.fillStyle = '#f8fafc';
-      ctx.strokeStyle = '#991b1b';
-      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#dc2626';
+      ctx.lineWidth = 2.2;
       ctx.beginPath();
-      ctx.moveTo(14, 0);
-      ctx.lineTo(-8, -7);
-      ctx.lineTo(-4, 0);
-      ctx.lineTo(-8, 7);
+      ctx.moveTo(18, 0);
+      ctx.lineTo(-10, -8);
+      ctx.lineTo(-5, 0);
+      ctx.lineTo(-10, 8);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
