@@ -622,33 +622,53 @@ window.StickFight = window.StickFight || {};
     let maxHitstop = 0;
     let maxShake = 0;
 
-    if (p1Hit && boxesOverlap(p1Hit.box, p2Hurt)) {
-      const res = p2.receiveHit(p1Hit.hitData, p1, fx, p1SureHit, p1Hit.reinforced);
-      if (res) {
-        p1.markHitResolved(p1Hit.hitIndex, res.blocked);
-        domains.onFighterDamaged(p2, res.damageDealt || 0, fx);
-        maxHitstop = Math.max(maxHitstop, res.hitstop);
-        maxShake = Math.max(maxShake, res.shake);
-        trainingRegenDelay = 90;
-      }
-    } else if (p1Hit && domains.tryHitClosedBarrier(p1, p1Hit.box, p1Hit.hitData, fx)) {
-      p1.markHitResolved(p1Hit.hitIndex, false);
-      maxHitstop = Math.max(maxHitstop, 4);
-      maxShake = Math.max(maxShake, 3);
-    }
+    const p1Air = Boolean(p1.currentMove && p1.currentMove.air);
+    const p2Air = Boolean(p2.currentMove && p2.currentMove.air);
+    const p2Priority = p2Air && !p1Air;
 
-    if (p2Hit && boxesOverlap(p2Hit.box, p1Hurt)) {
-      const res = p1.receiveHit(p2Hit.hitData, p2, fx, p2SureHit, p2Hit.reinforced);
-      if (res) {
-        p2.markHitResolved(p2Hit.hitIndex, res.blocked);
-        domains.onFighterDamaged(p1, res.damageDealt || 0, fx);
-        maxHitstop = Math.max(maxHitstop, res.hitstop);
-        maxShake = Math.max(maxShake, res.shake);
+    const applyHit1 = () => {
+      if (p1Hit && boxesOverlap(p1Hit.box, p2Hurt)) {
+        const res = p2.receiveHit(p1Hit.hitData, p1, fx, p1SureHit, p1Hit.reinforced);
+        if (res) {
+          p1.markHitResolved(p1Hit.hitIndex, res.blocked);
+          domains.onFighterDamaged(p2, res.damageDealt || 0, fx);
+          maxHitstop = Math.max(maxHitstop, res.hitstop);
+          maxShake = Math.max(maxShake, res.shake);
+          trainingRegenDelay = 90;
+        }
+      } else if (p1Hit && domains.tryHitClosedBarrier(p1, p1Hit.box, p1Hit.hitData, fx)) {
+        p1.markHitResolved(p1Hit.hitIndex, false);
+        maxHitstop = Math.max(maxHitstop, 4);
+        maxShake = Math.max(maxShake, 3);
       }
-    } else if (p2Hit && domains.tryHitClosedBarrier(p2, p2Hit.box, p2Hit.hitData, fx)) {
-      p2.markHitResolved(p2Hit.hitIndex, false);
-      maxHitstop = Math.max(maxHitstop, 4);
-      maxShake = Math.max(maxShake, 3);
+    };
+
+    const applyHit2 = () => {
+      if (p2Hit && boxesOverlap(p2Hit.box, p1Hurt)) {
+        const res = p1.receiveHit(p2Hit.hitData, p2, fx, p2SureHit, p2Hit.reinforced);
+        if (res) {
+          p2.markHitResolved(p2Hit.hitIndex, res.blocked);
+          domains.onFighterDamaged(p1, res.damageDealt || 0, fx);
+          maxHitstop = Math.max(maxHitstop, res.hitstop);
+          maxShake = Math.max(maxShake, res.shake);
+        }
+      } else if (p2Hit && domains.tryHitClosedBarrier(p2, p2Hit.box, p2Hit.hitData, fx)) {
+        p2.markHitResolved(p2Hit.hitIndex, false);
+        maxHitstop = Math.max(maxHitstop, 4);
+        maxShake = Math.max(maxShake, 3);
+      }
+    };
+
+    if (p2Priority) {
+      applyHit2();
+      if (p1.state !== 'HITSTUN' && p1.state !== 'KNOCKDOWN' && p1.state !== 'KO') {
+        applyHit1();
+      }
+    } else {
+      applyHit1();
+      if (!(p1Air && !p2Air && (p2.state === 'HITSTUN' || p2.state === 'KNOCKDOWN' || p2.state === 'KO'))) {
+        applyHit2();
+      }
     }
 
     if (maxHitstop > 0) hitstopFrames = Math.max(hitstopFrames, maxHitstop);

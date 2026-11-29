@@ -470,18 +470,28 @@ window.StickFight = window.StickFight || {};
       this.lungedHitIndices.clear();
       this.prevTrailPos = null;
 
-      if (move.selfJumpY) {
-        this.vy = move.selfJumpY;
-        this.grounded = false;
-        if (this.y >= this.groundY - 2) {
-          fx.spawnDust(this.x, this.groundY, this.facing, 6);
+      if (move.air && opponent && opponent.state !== 'KO') {
+        this.facing = opponent.x >= this.x ? 1 : -1;
+        const dx = opponent.x - this.x;
+        const dy = (opponent.y - 66) - (this.y - 54);
+        const dist = Math.hypot(dx, dy) || 1;
+        const speed = Math.max(9.5, move.selfLungeX || 9.5);
+        this.vx = (dx / dist) * speed;
+        this.vy = Math.max(-4.0, Math.min(11.5, (dy / dist) * speed));
+      } else {
+        if (move.selfJumpY) {
+          this.vy = move.selfJumpY;
+          this.grounded = false;
+          if (this.y >= this.groundY - 2) {
+            fx.spawnDust(this.x, this.groundY, this.facing, 6);
+          }
         }
-      }
-      if (move.selfDiveY) {
-        this.vy = move.selfDiveY;
-      }
-      if (move.selfLungeX) {
-        this.vx = this.facing * move.selfLungeX;
+        if (move.selfDiveY) {
+          this.vy = move.selfDiveY;
+        }
+        if (move.selfLungeX) {
+          this.vx = this.facing * move.selfLungeX;
+        }
       }
 
       if (!move.isMagic && !move.isUtility && !move.isSummonMove) {
@@ -1060,6 +1070,10 @@ window.StickFight = window.StickFight || {};
 
       if (this.grounded) {
         this.vx *= 0.78;
+      } else if (m.air && !this.moveHasHit && !this.moveWasBlocked && moveCtx.opponent && moveCtx.opponent.state !== 'KO') {
+        const dx = moveCtx.opponent.x - this.x;
+        this.vx += Math.sign(dx) * 0.45;
+        this.vx = Math.max(-11, Math.min(11, this.vx));
       }
 
       // Spawn magic / utility / summon at startup frame
