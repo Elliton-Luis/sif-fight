@@ -47,6 +47,7 @@ window.StickFight = window.StickFight || {};
     btnChars: document.getElementById('btn-chars'),
     btnHitboxes: document.getElementById('btn-hitboxes'),
     btnSound: document.getElementById('btn-sound'),
+    btnPause: document.getElementById('btn-pause'),
     btnReset: document.getElementById('btn-reset'),
     modeButtons: document.querySelectorAll('.mode-btn'),
     cpuDifficulty: document.getElementById('cpu-difficulty'),
@@ -148,6 +149,11 @@ window.StickFight = window.StickFight || {};
       toggleSound();
       return;
     }
+    if (e.code === 'KeyP' && !charSelectOpen && !matchResultOpen) {
+      e.preventDefault();
+      togglePause();
+      return;
+    }
     if (e.code === 'Backspace' && !charSelectOpen) {
       e.preventDefault();
       startMatch();
@@ -189,6 +195,26 @@ window.StickFight = window.StickFight || {};
     ui.btnHitboxes.classList.toggle('is-on', showHitboxes);
   }
 
+  let paused = false;
+
+  function setPaused(next) {
+    paused = Boolean(next);
+    if (ui.btnPause) {
+      ui.btnPause.textContent = paused ? 'Retomar [P]' : 'Pausar [P]';
+      ui.btnPause.classList.toggle('active', paused);
+    }
+    if (paused) {
+      showBanner('PAUSADO');
+    } else if (roundPhase === 'FIGHT') {
+      showBanner('');
+    }
+  }
+
+  function togglePause() {
+    if (charSelectOpen || matchResultOpen) return;
+    setPaused(!paused);
+  }
+
   function toggleSound() {
     const on = SF.Sound.toggle();
     ui.btnSound.textContent = on ? 'Som: ON' : 'Som: OFF';
@@ -196,6 +222,7 @@ window.StickFight = window.StickFight || {};
 
   ui.btnHitboxes.addEventListener('click', toggleHitboxes);
   ui.btnSound.addEventListener('click', toggleSound);
+  if (ui.btnPause) ui.btnPause.addEventListener('click', togglePause);
   ui.btnReset.addEventListener('click', () => {
     if (mode === 'tower') startTowerRun();
     else startMatch();
@@ -643,6 +670,7 @@ window.StickFight = window.StickFight || {};
   }
 
   function openCharSelect() {
+    setPaused(false);
     charSelectOpen = true;
     for (const k in keys) keys[k] = false;
     refreshCharSelect();
@@ -662,7 +690,7 @@ window.StickFight = window.StickFight || {};
     const isTower = mode === 'tower';
     const isFinalBoss = isTower && towerIndex === towerLadder.length - 1;
     const p1WonMatch = p1.roundsWon > p2.roundsWon;
-    matchResultTimer = (isTower && p1WonMatch && !isFinalBoss) ? 165 : 240;
+    matchResultTimer = (isTower && p1WonMatch && !isFinalBoss) ? 360 : 240; // 6s between Mata-Mata fights!
 
     const p2Label = mode === 'pvp' ? `P2 (${p2.name})` : (isTower && isFinalBoss ? `BOSS (${p2.name})` : `CPU (${p2.name})`);
     let winnerText = p1WonMatch
@@ -706,7 +734,7 @@ window.StickFight = window.StickFight || {};
       ${flawlessNote}
       ${towerNote}
     `;
-    ui.mrSub.textContent = towerAdvancing ? 'Próxima luta em 3s...' : 'Voltando ao menu em 4s...';
+    ui.mrSub.textContent = towerAdvancing ? 'Próxima luta em 6s...' : 'Voltando ao menu em 4s...';
     ui.matchResultOverlay.classList.add('open');
     showBanner('');
   }
@@ -1352,6 +1380,7 @@ window.StickFight = window.StickFight || {};
   }
 
   function startMatch() {
+    setPaused(false);
     p1.roundsWon = 0;
     p2.roundsWon = 0;
     p1.flawlessWins = 0;
@@ -1531,7 +1560,7 @@ window.StickFight = window.StickFight || {};
   }
 
   function stepSimulation() {
-    if (charSelectOpen) return;
+    if (charSelectOpen || paused) return;
 
     if (matchResultOpen) {
       matchResultTimer--;

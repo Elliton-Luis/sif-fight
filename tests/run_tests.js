@@ -437,6 +437,17 @@ test('AI pickCharacterTech selects valid character-specific techniques for all 1
   }
 });
 
+test('Higuruma grants guaranteed Domain buff when he suffered more damage than he dealt', () => {
+  const m = makeMatch('higuruma', 'gogo');
+  m.p1.energy = 100;
+  m.p1.evidence.damageDealt = 10;
+  m.p2.evidence.damageDealt = 28; // Higuruma suffered more damage than he dealt
+  stepFrames(m, 2, { right: true, domain: true });
+  assert(m.domains.isJudgmentActive(), 'Courtroom should open');
+  const verdict = m.domains.resolveJudgment('contest', m.fx, null);
+  assert(verdict === 'confiscation' || verdict === 'deathPenalty', `Expected buff verdict, got ${verdict}`);
+});
+
 let passed = 0;
 let failed = 0;
 for (const t of tests) {

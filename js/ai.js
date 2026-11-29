@@ -78,7 +78,7 @@ window.StickFight = window.StickFight || {};
 
     getJudgmentInput(me, judgment) {
       const out = SF.Input.createEmptyInput();
-      if (!judgment || judgment.timer > 195) return out; // Wait ~0.75s before picking
+      if (!judgment || judgment.timer > 180) return out; // Give 3s for players to read the courtroom!
       const ev = judgment.ev || {};
       if (judgment.score >= 5) {
         out.kick = true; // Admit to avoid Death Penalty!

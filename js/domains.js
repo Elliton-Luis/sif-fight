@@ -151,7 +151,7 @@ window.StickFight = window.StickFight || {};
         if (showBanner) showBanner('DISPUTA DE DOMÍNIOS!', 75);
       } else if (cfg.type === 'deadlySentence' && opponent) {
         this.startJudgment(owner, opponent);
-        if (showBanner) showBanner('SENTENÇA MORTAL — JULGAMENTO!', 70);
+        if (showBanner) showBanner(''); // Keep center clear so courtroom text is readable!
       } else {
         const tag = isOpen
           ? `${cfg.name} (ABERTO)!`
@@ -184,13 +184,18 @@ window.StickFight = window.StickFight || {};
       else if (ev.techsUsed >= 3) accusation = 'USO INTENSO DE TÉCNICAS';
       else if (ev.damageDealt >= 50) accusation = 'AGRESSÃO GRAVE';
 
+      const ownerDmgDealt = (owner.evidence && owner.evidence.damageDealt) || 0;
+      const dmgDeficit = ev.damageDealt - ownerDmgDealt;
+
       this.judgment = {
         owner,
         defendant,
-        timer: 240, // 4 seconds max real time
+        timer: 360, // 6 seconds so players can clearly read everything
         graceFrames: 30, // 0.5s grace period so held combat inputs don't skip courtroom!
         score,
         accusation,
+        ownerDmgDealt,
+        dmgDeficit,
         ev: Object.assign({}, ev),
       };
     }
@@ -218,7 +223,7 @@ window.StickFight = window.StickFight || {};
       if (!j) return null;
       this.judgment = null;
 
-      const { owner, defendant, score, ev } = j;
+      const { owner, defendant, score, ev, dmgDeficit } = j;
       let effectiveScore = score;
       if (choice === 'contest') {
         if (ev.ultimatesUsed === 0 && ev.domainsUsed === 0) effectiveScore -= 2;
@@ -227,7 +232,10 @@ window.StickFight = window.StickFight || {};
       }
 
       let verdict = 'absolution';
-      if (choice === 'admit') {
+      if (dmgDeficit > 0) {
+        // Higuruma suffered more damage than he dealt -> guaranteed Domain buff!
+        verdict = (dmgDeficit >= 25 || effectiveScore >= 5) ? 'deathPenalty' : 'confiscation';
+      } else if (choice === 'admit') {
         verdict = effectiveScore >= 2 ? 'confiscation' : 'absolution';
       } else if (effectiveScore >= 6) {
         verdict = 'deathPenalty';
@@ -554,35 +562,46 @@ window.StickFight = window.StickFight || {};
         const cx = canvasW * 0.5;
         const cy = canvasH * 0.44;
         ctx.save();
-        ctx.fillStyle = 'rgba(10, 12, 20, 0.92)';
+        ctx.fillStyle = 'rgba(10, 12, 20, 0.95)';
         ctx.strokeStyle = '#eab308';
         ctx.lineWidth = 2.5;
         ctx.beginPath();
-        ctx.roundRect(cx - 260, cy - 95, 520, 190, 12);
+        ctx.roundRect(cx - 290, cy - 118, 580, 236, 12);
         ctx.fill();
         ctx.stroke();
 
         ctx.textAlign = 'center';
         ctx.fillStyle = '#facc15';
         ctx.font = '900 16px "Segoe UI", system-ui, sans-serif';
-        ctx.fillText(`SENTENÇA MORTAL — ${j.defendant.name} NO TRIBUNAL (${Math.ceil(j.timer / 60)}s)`, cx, cy - 64);
+        ctx.fillText(`SENTENÇA MORTAL — ${j.defendant.name} NO TRIBUNAL (${Math.ceil(j.timer / 60)}s)`, cx, cy - 88);
+
+        ctx.fillStyle = '#cbd5e1';
+        ctx.font = '700 11px "Segoe UI", system-ui, sans-serif';
+        ctx.fillText('REGRA DE NÃO-VIOLÊNCIA: NINGUÉM PODE ATACAR NO TRIBUNAL', cx, cy - 66);
 
         ctx.fillStyle = '#f8fafc';
         ctx.font = '700 13px "Segoe UI", system-ui, sans-serif';
-        ctx.fillText(`ACUSAÇÃO: ${j.accusation} · PESO DAS EVIDÊNCIAS: ${j.score}`, cx, cy - 36);
+        ctx.fillText(`ACUSAÇÃO: ${j.accusation} · PESO DAS EVIDÊNCIAS: ${j.score}`, cx, cy - 42);
+
+        const deficitText = j.dmgDeficit > 0
+          ? `${j.owner.name} sofreu mais dano (${Math.round(j.ev.damageDealt)} vs ${Math.round(j.ownerDmgDealt)}) → BUFF GARANTIDO!`
+          : `Dano sofrido por ${j.owner.name}: ${Math.round(j.ev.damageDealt)} | Causado: ${Math.round(j.ownerDmgDealt)}`;
+        ctx.fillStyle = j.dmgDeficit > 0 ? '#fde047' : '#94a3b8';
+        ctx.font = '700 12px "Segoe UI", system-ui, sans-serif';
+        ctx.fillText(deficitText, cx, cy - 18);
 
         ctx.fillStyle = '#94a3b8';
         ctx.font = '600 11px "Segoe UI", system-ui, sans-serif';
-        ctx.fillText(`Ultimatos: ${j.ev.ultimatesUsed} | Domínios: ${j.ev.domainsUsed} | Técnicas: ${j.ev.techsUsed} | Dano: ${Math.round(j.ev.damageDealt)}`, cx, cy - 14);
+        ctx.fillText(`Ultimatos: ${j.ev.ultimatesUsed} | Domínios: ${j.ev.domainsUsed} | Técnicas: ${j.ev.techsUsed}`, cx, cy + 4);
 
         const defKeys = j.defendant.id === 'p1' ? ['F', 'G', 'H'] : ['Num1', 'Num2', 'Num3'];
         ctx.fillStyle = '#38bdf8';
         ctx.font = '700 12px "Segoe UI", system-ui, sans-serif';
-        ctx.fillText(`[${defKeys[0]}] CONTESTAR (-2 peso s/ Ult/Dom)`, cx, cy + 18);
+        ctx.fillText(`[${defKeys[0]}] CONTESTAR (-2 peso s/ Ult/Dom)`, cx, cy + 34);
         ctx.fillStyle = '#fb923c';
-        ctx.fillText(`[${defKeys[1]}] ADMITIR (evita Pena de Morte)`, cx, cy + 40);
+        ctx.fillText(`[${defKeys[1]}] ADMITIR (evita Pena de Morte)`, cx, cy + 58);
         ctx.fillStyle = '#c084fc';
-        ctx.fillText(`[${defKeys[2]}] DEFESA ALTERNATIVA`, cx, cy + 62);
+        ctx.fillText(`[${defKeys[2]}] DEFESA ALTERNATIVA`, cx, cy + 82);
         ctx.restore();
         return;
       }
