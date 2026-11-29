@@ -22,7 +22,7 @@ window.StickFight = window.StickFight || {};
   const DOMAIN_EXPANSION_COST = 50;    // Heavy upfront burst cost to expand Domain
   const MAX_SAFE_DOMAINS = 1;
   const BURNOUT_DAMAGE = 18;
-  const HEAL_ENERGY_COST = 20;
+  const HEAL_ENERGY_COST = 40;
   const HEAL_HP_AMOUNT = 16;
   const HEAL_COOLDOWN = 48;
   const RESERVE_CHUNK = 25;
@@ -316,7 +316,7 @@ window.StickFight = window.StickFight || {};
       }
       if (!this.charDef.capabilities.reversa) return false;
       if (this.healCooldown > 0 || this.state === 'KO') return false;
-      if (this.hp >= this.maxHp && !this.techniqueBurnout) return false;
+      if (this.hp >= this.maxHp && !this.techniqueBurnout && !this.hasStatus('poison')) return false;
       const healCost = this.scaleEnergyCost(HEAL_ENERGY_COST);
       if (this.energy < healCost) {
         fx.spawnText(this.x, this.y - 134, `SEM CE (${healCost})`, '#4ade80');
@@ -339,6 +339,10 @@ window.StickFight = window.StickFight || {};
       SF.Sound.heal();
       fx.spawnMagicExplosion(this.x, this.y - 68, '#22c55e', '#bbf7d0');
 
+      if (this.hasStatus('poison')) {
+        this.removeStatus('poison');
+        fx.spawnText(this.x, this.y - 154, 'VENENO CURADO!', '#4ade80');
+      }
       if (this.techniqueBurnout) {
         this.techniqueBurnout = false;
         this.domainsUsed = 0;
@@ -425,7 +429,11 @@ window.StickFight = window.StickFight || {};
           fx.spawnText(this.x, this.y - 134, 'SEM TÉCNICA NO DOM. SIMPLES!', '#c084fc');
           return false;
         }
-        if (this.techniqueBurnout) {
+        if (this.hasStatus('poison')) {
+        this.removeStatus('poison');
+        fx.spawnText(this.x, this.y - 154, 'VENENO CURADO!', '#4ade80');
+      }
+      if (this.techniqueBurnout) {
           fx.spawnText(this.x, this.y - 134, 'TÉCNICA QUEIMADA!', '#ef4444');
           return false;
         }
@@ -1050,6 +1058,10 @@ window.StickFight = window.StickFight || {};
       if (this.charDef.domain.type === 'deadlySentence' && this.judgmentUsed) {
         fx.spawnText(this.x, this.y - 134, 'JULGAMENTO JÁ USADO!', '#eab308');
         return false;
+      }
+      if (this.hasStatus('poison')) {
+        this.removeStatus('poison');
+        fx.spawnText(this.x, this.y - 154, 'VENENO CURADO!', '#4ade80');
       }
       if (this.techniqueBurnout) {
         fx.spawnText(this.x, this.y - 134, 'TÉCNICA QUEIMADA!', '#ef4444');
@@ -1754,12 +1766,12 @@ window.StickFight = window.StickFight || {};
         });
       }
 
-      // Choso Passive: Blood Poison stacks per blood-technique hit (1 HP/s per stack, up to 6x)
+      // Choso Passive: Blood Poison stacks per hit and persists until round end or RCT (Energia Reversa)
       if (hitData.appliesPoison) {
         this.addStatus({
           id: 'poison',
           source: 'choso',
-          duration: 240, // 4 seconds
+          duration: 999999, // Persists until round ends or cured with Reversa (RCT)
           tickInterval: 60,
           intensity: 1,
           stacks: 1,

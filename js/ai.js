@@ -113,7 +113,7 @@ window.StickFight = window.StickFight || {};
       // Continue holding Reversa until heal triggers (respects 8-frame hold rule!)
       if (this.healHoldCounter > 0) {
         this.healHoldCounter--;
-        if (caps.reversa && me.energy >= 24 && (me.hp < me.maxHp || me.techniqueBurnout)) {
+        if (caps.reversa && me.energy >= 40 && (me.hp < me.maxHp || me.techniqueBurnout || me.hasStatus('poison'))) {
           out.reversa = true;
           return out;
         }
@@ -151,9 +151,9 @@ window.StickFight = window.StickFight || {};
 
       const cfg = this.getConfig();
 
-      // Use Reversa (hold 10 frames) to heal burnout or low HP when safe
-      if (caps.reversa && me.canAct() && me.healCooldown <= 0 && me.energy >= 38) {
-        if (me.techniqueBurnout || (me.hp < me.maxHp * 0.45 && dist > 150 && Math.random() < cfg.healChance)) {
+      // Use Reversa (hold 10 frames) to heal burnout, poison, or low HP when safe (40 CE cost)
+      if (caps.reversa && me.canAct() && me.healCooldown <= 0 && me.energy >= 44) {
+        if (me.techniqueBurnout || ((me.hasStatus('poison') || me.hp < me.maxHp * 0.45) && dist > 150 && Math.random() < cfg.healChance)) {
           this.healHoldCounter = 11;
           out.reversa = true;
           return out;

@@ -216,6 +216,14 @@ test('Choso: blood orbs cap at 3, Supernova progressive damage, and poison non-i
   const hpBeforeTick = mP.p2.hp;
   stepFrames(mP, 62);
   assert.strictEqual(hpBeforeTick - mP.p2.hp, 2, '2 poison stacks should deal 2 HP on tick');
+
+  // Poison persists past 4s (240 frames) and is cured by Reversa (40 CE cost)
+  stepFrames(mP, 260);
+  assert(mP.p2.hasStatus('poison'), 'Poison should persist until round end or Reversa');
+  mP.p2.energy = 60;
+  assert.strictEqual(mP.p2.triggerHeal(mP.fx), true, 'Reversa should cure poison');
+  assert(!mP.p2.hasStatus('poison'), 'Poison should be removed after Reversa');
+  assert.strictEqual(mP.p2.energy, 20, 'Reversa heal should cost 40 CE');
   stepFrames(m, 12);
   assert(m.p1.hasStatus('bodyBuff'));
   m.p1.magicCooldown = 0;
