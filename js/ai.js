@@ -72,6 +72,20 @@ window.StickFight = window.StickFight || {};
       this.healHoldCounter = 0;
     }
 
+    getJudgmentInput(me, judgment) {
+      const out = SF.Input.createEmptyInput();
+      if (!judgment || judgment.timer > 195) return out; // Wait ~0.75s before picking
+      const ev = judgment.ev || {};
+      if (judgment.score >= 5) {
+        out.kick = true; // Admit to avoid Death Penalty!
+      } else if (ev.ultimatesUsed === 0 && ev.domainsUsed === 0) {
+        out.punch = true; // Contest cleanly!
+      } else {
+        out.special = true; // Alternative defense
+      }
+      return out;
+    }
+
     getInput(me, foe, mode, domains) {
       const out = SF.Input.createEmptyInput();
       if (mode === 'training') return out;
@@ -333,20 +347,56 @@ window.StickFight = window.StickFight || {};
         return;
       }
 
-      const canCast = !me.techniqueBurnout && me.magicCooldown <= 0 && me.energy >= 32;
+      const hasCE = !me.hasCursedEnergy || me.hasCursedEnergy();
+      const canCast = !me.techniqueBurnout && !me.hasStatus('confiscation') && me.magicCooldown <= 0 && (hasCE ? (me.energy >= 24 || me.hasStatus('jackpot')) : me.stamina >= 35);
       const techs = me.charDef.techniques || {};
+
+      // Character-specific tactical priorities
+      if (style === 'kashimo') {
+        const ch = foe.getStatus('electricCharge');
+        if (canCast && ch && ch.stacks >= 5 && dist <= 1800 && Math.random() < 0.75) {
+          this.intent = 'techNeutral';
+          this.decisionTimer = 14;
+          return;
+        }
+        if (canCast && !me.transformationUsed && me.energy >= 60 && (me.hp < me.maxHp * 0.45 || foe.hp < foe.maxHp * 0.35) && Math.random() < 0.08) {
+          this.intent = 'techDown';
+          this.decisionTimer = 16;
+          return;
+        }
+      } else if (style === 'higuruma') {
+        if (canCast && me.hasStatus('executionerSword') && dist < 130 && Math.random() < 0.65) {
+          this.intent = 'techDown';
+          this.decisionTimer = 16;
+          return;
+        }
+      } else if (style === 'toji') {
+        if (canCast && !me.ultimateUsed && me.stamina >= me.maxStamina * 0.8 && dist < 110 && Math.random() < 0.35) {
+          this.intent = 'techDown';
+          this.decisionTimer = 16;
+          return;
+        }
+        if (canCast && foe.charDef.capabilities.reversa && dist < 140 && Math.random() < 0.35) {
+          this.intent = 'techForward'; // Soul Split Katana vs healers
+          this.decisionTimer = 14;
+          return;
+        }
+      }
 
       // Style-specific range & technique choices
       if (dist > 220) {
         const r = Math.random();
-        if (canCast && r < (style === 'summoner' || style === 'zoning' ? 0.36 : 0.24)) {
+        if (canCast && r < (style === 'summoner' || style === 'zoning' || style === 'choso' ? 0.38 : 0.24)) {
           if (style === 'zoning' && techs.reversa && me.energy >= 44 && Math.random() < 0.45) {
             this.intent = 'techReversa';
           } else if (style === 'summoner') {
             const sr = Math.random();
             this.intent = sr < 0.45 ? 'techNeutral' : (sr < 0.8 ? 'techForward' : 'techDown');
-          } else if (style === 'trickster') {
-            this.intent = Math.random() < 0.55 ? 'techNeutral' : 'techForward';
+          } else if (style === 'choso') {
+            const cr = Math.random();
+            this.intent = cr < 0.4 ? 'techForward' : (cr < 0.75 ? 'techNeutral' : 'techDown');
+          } else if (style === 'trickster' || style === 'toji' || style === 'kashimo') {
+            this.intent = Math.random() < 0.5 ? 'techForward' : 'techBack';
           } else if (techs.forward && Math.random() < 0.4) {
             this.intent = 'techForward';
           } else {
@@ -355,7 +405,7 @@ window.StickFight = window.StickFight || {};
           this.decisionTimer = 16;
           return;
         }
-        this.intent = r < 0.74 ? 'approach' : (r < 0.9 ? 'jumpIn' : 'idle');
+        this.intent = r < 0.76 ? 'approach' : (r < 0.9 ? 'jumpIn' : 'idle');
         this.decisionTimer = 16 + Math.floor(Math.random() * 14);
         return;
       }

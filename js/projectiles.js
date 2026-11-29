@@ -172,6 +172,76 @@ window.StickFight = window.StickFight || {};
         return;
       }
 
+      if (type === 'piercingBlood') {
+        const arenaW = owner.stageRight - owner.stageLeft;
+        this.list.push({
+          owner,
+          type: 'piercingBlood',
+          facing: owner.facing,
+          x: startX + owner.facing * 14,
+          y: startY + 2,
+          spawnX: startX + owner.facing * 14,
+          vx: owner.facing * 36.0,
+          vy: 0,
+          radius: 10, // Narrow vertical hitbox — avoidable by jumping!
+          priority: 2,
+          resistance: 2,
+          maxTravel: arenaW * 0.8,
+          damage: 15,
+          hitstun: 22,
+          blockstun: 14,
+          hitstop: 8,
+          knockbackX: 11.5,
+          knockbackY: -2.5,
+          heavy: true,
+          hitLevel: 'mid',
+          isMagic: true,
+          appliesPoison: true,
+          sureHit,
+          colorMain: '#dc2626',
+          colorCore: '#fecaca',
+          life: 0,
+          maxLife: 110,
+          alive: true,
+        });
+        return;
+      }
+
+      if (type === 'pachinkoBall') {
+        const arenaW = owner.stageRight - owner.stageLeft;
+        this.list.push({
+          owner,
+          type: 'pachinkoBall',
+          facing: owner.facing,
+          x: startX + owner.facing * 8,
+          y: startY + 4,
+          spawnX: startX + owner.facing * 8,
+          vx: owner.facing * 17.5,
+          vy: 0,
+          radius: 12,
+          priority: 1,
+          resistance: 1,
+          destructible: true,
+          maxTravel: arenaW * 0.52,
+          damage: 6,
+          hitstun: 14,
+          blockstun: 8,
+          hitstop: 4,
+          knockbackX: 5.0,
+          knockbackY: 0,
+          heavy: false,
+          hitLevel: 'mid',
+          isMagic: true,
+          sureHit: false,
+          colorMain: '#22c55e',
+          colorCore: '#fef08a',
+          life: 0,
+          maxLife: 80,
+          alive: true,
+        });
+        return;
+      }
+
       if (type === 'fireArrow') {
         this.list.push({
           owner,
@@ -295,8 +365,8 @@ window.StickFight = window.StickFight || {};
             }
           }
 
-          // During Domain Expansion (Sure-Hit), magic spells lock straight onto the opponent!
-          if (pr.sureHit && !pr.isUltimate && target.state !== 'KO') {
+          // During Domain Expansion (Sure-Hit), magic spells lock straight onto targets WITH Cursed Energy!
+          if (pr.sureHit && !pr.isUltimate && target.state !== 'KO' && (!target.hasCursedEnergy || target.hasCursedEnergy())) {
             const tx = target.x;
             const ty = target.y - 68;
             const dx = tx - pr.x;
@@ -309,6 +379,9 @@ window.StickFight = window.StickFight || {};
 
           pr.x += pr.vx;
           pr.y += pr.vy;
+          if (pr.maxTravel && pr.spawnX !== undefined && Math.abs(pr.x - pr.spawnX) >= pr.maxTravel) {
+            pr.alive = false;
+          }
         }
 
         // Ambient visual particles
@@ -394,6 +467,18 @@ window.StickFight = window.StickFight || {};
           w: pr.radius * 2,
           h: pr.radius * 2,
         };
+
+        // Inverted Spear of Heaven (and similar weapon hitboxes) neutralizes non-ultimate projectiles on valid contact!
+        if (!pr.isUltimate && target.state === 'ATTACK' && target.currentMove && target.currentMove.neutralizesProjectiles) {
+          const enemyAttack = target.getActiveHit();
+          if (enemyAttack && boxesOverlap(pBox, enemyAttack.box)) {
+            fx.spawnMagicExplosion(pr.x, pr.y, '#94a3b8', '#ffffff');
+            fx.spawnText(pr.x, pr.y - 28, 'ANULADO!', '#cbd5e1');
+            SF.Sound.parry();
+            results.hitstop = Math.max(results.hitstop, 5);
+            pr.alive = false;
+          }
+        }
 
         if (pr.destructible) {
           const enemyAttack = target.getActiveHit();
@@ -708,10 +793,37 @@ window.StickFight = window.StickFight || {};
           this.drawRedOrb(ctx, pr);
         } else if (pr.type === 'fireArrow') {
           this.drawFireArrow(ctx, pr);
+        } else if (pr.type === 'piercingBlood') {
+          ctx.save();
+          ctx.strokeStyle = '#dc2626';
+          ctx.shadowColor = '#ef4444';
+          ctx.shadowBlur = 12;
+          ctx.lineWidth = 10;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(pr.x - pr.facing * 56, pr.y);
+          ctx.lineTo(pr.x + pr.facing * 12, pr.y);
+          ctx.stroke();
+          ctx.strokeStyle = '#fecaca';
+          ctx.lineWidth = 3.5;
+          ctx.stroke();
+          ctx.restore();
         } else if (pr.type === 'hollowPurple') {
           this.drawHollowPurple(ctx, pr);
         } else if (pr.type === 'worldSlash') {
           this.drawWorldSlash(ctx, pr);
+        } else if (pr.type === 'pachinkoBall') {
+          ctx.save();
+          ctx.fillStyle = '#fef08a';
+          ctx.strokeStyle = '#22c55e';
+          ctx.shadowColor = '#22c55e';
+          ctx.shadowBlur = 10;
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(pr.x, pr.y, pr.radius, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
         } else if (pr.type === 'cursedStone') {
           this.drawCursedStone(ctx, pr);
         }

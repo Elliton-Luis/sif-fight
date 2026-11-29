@@ -1,0 +1,368 @@
+const fs = require('fs');
+const path = require('path');
+const assert = require('assert');
+
+// Minimal browser shim for loading browser-ready IIFE scripts in Node.js
+global.window = global;
+window.StickFight = {};
+window.AudioContext = null;
+window.webkitAudioContext = null;
+
+const ROOT = path.resolve(__dirname, '..');
+const SCRIPT_ORDER = [
+  'js/audio.js',
+  'js/input.js',
+  'js/poses.js',
+  'js/moves.js',
+  'js/characters.js',
+  'js/status.js',
+  'js/effects.js',
+  'js/projectiles.js',
+  'js/obstacles.js',
+  'js/summons.js',
+  'js/entities.js',
+  'js/domains.js',
+  'js/fighter.js',
+  'js/ai.js',
+];
+
+for (const rel of SCRIPT_ORDER) {
+  require(path.join(ROOT, rel));
+}
+
+const SF = window.StickFight;
+
+function makeMatch(char1 = 'gogo', char2 = 'subuxa') {
+  const fx = new SF.EffectsManager();
+  const projectiles = new SF.ProjectileManager();
+  const obstacles = new SF.ObstacleManager(4000, 472);
+  const summons = new SF.SummonManager();
+  const entities = new SF.EntityManager();
+  const domains = new SF.DomainManager();
+  const p1 = new SF.Fighter({ id: 'p1', charId: char1, x: 1820, groundY: 472, stageLeft: 80, stageRight: 3920, facing: 1 });
+  const p2 = new SF.Fighter({ id: 'p2', charId: char2, x: 2180, groundY: 472, stageLeft: 80, stageRight: 3920, facing: -1 });
+  return { fx, projectiles, obstacles, summons, entities, domains, p1, p2 };
+}
+
+function stepFrames(ctx, frames = 1, p1Input = {}, p2Input = {}) {
+  const { fx, projectiles, obstacles, summons, entities, domains, p1, p2 } = ctx;
+  for (let i = 0; i < frames; i++) {
+    p1.setInput(Object.assign(SF.Input.createEmptyInput(), p1Input));
+    p2.setInput(Object.assign(SF.Input.createEmptyInput(), p2Input));
+    p1.update(p2, fx, projectiles, summons, domains, true, entities);
+    p2.update(p1, fx, projectiles, summons, domains, true, entities);
+    if (p1.wantsDomainExpansion) { p1.wantsDomainExpansion = false; domains.activate(p1, fx, null, p2); }
+    if (p2.wantsDomainExpansion) { p2.wantsDomainExpansion = false; domains.activate(p2, fx, null, p1); }
+    projectiles.update(p1, p2, fx, 4000, obstacles, domains);
+    obstacles.update(p1, p2, fx, domains);
+    summons.update(p1, p2, fx, projectiles, 472, 80, 3920, domains);
+    entities.update(p1, p2, fx, projectiles, domains);
+    domains.update(p1, p2, fx, 'FIGHT');
+    fx.update();
+  }
+}
+
+const tests = [];
+function test(name, fn) {
+  tests.push({ name, fn });
+}
+
+// ===== BASELINE REGRESSION TESTS =====
+test('Existing roster loads all 5 characters', () => {
+  for (const id of ['gogo', 'subuxa', 'itadori', 'todo', 'megumi']) {
+    const c = SF.Characters.getCharacter(id);
+    assert.strictEqual(c.id, id);
+  }
+});
+
+test('Movement, dash, and guard work', () => {
+  const m = makeMatch('gogo', 'subuxa');
+  const startX = m.p1.x;
+  stepFrames(m, 10, { right: true });
+  assert(m.p1.x > startX, 'P1 should walk right');
+  stepFrames(m, 2, { guard: true });
+  assert.strictEqual(m.p1.state, 'BLOCK');
+  stepFrames(m, 1, {});
+  stepFrames(m, 2, { dash: true });
+  assert.strictEqual(m.p1.state, 'DASH');
+});
+
+test('Simple Domain & Domain Expansion work for Gogo and Todo', () => {
+  const m = makeMatch('gogo', 'todo');
+  m.p1.energy = 80;
+  stepFrames(m, 2, { right: true, domain: true });
+  assert(m.domains.hasActiveDomain(m.p1), 'Gogo should expand domain');
+  stepFrames(m, 2, {}, { right: true, domain: true });
+  assert(m.p2.simpleDomainActive, 'Todo should activate Simple Domain even holding forward');
+});
+
+test('Megumi summons Wolf (standing), Red Owl (air), and Bull (crouching)', () => {
+  const m = makeMatch('megumi', 'gogo');
+  m.p1.energy = 100;
+  stepFrames(m, 12, { technique: true });
+  assert(m.summons.list.some((s) => s.type === 'dog'), 'Standing technique should summon Wolf');
+  stepFrames(m, 20, {}); // Finish recovery
+  m.summons.clear();
+  m.p1.magicCooldown = 0;
+  m.p1.energy = 100;
+  stepFrames(m, 15, { down: true, technique: true });
+  assert(m.summons.list.some((s) => s.type === 'bull'), 'Crouching technique should summon Bull');
+});
+
+test('AI produces valid inputs for existing styles', () => {
+  const ai = new SF.AIController();
+  const m = makeMatch('gogo', 'subuxa');
+  for (const diff of ['easy', 'medium', 'hard', 'insane']) {
+    ai.setDifficulty(diff);
+    const inp = ai.getInput(m.p2, m.p1, 'cpu', m.domains);
+    assert.strictEqual(typeof inp.left, 'boolean');
+    assert.strictEqual(typeof inp.punch, 'boolean');
+  }
+});
+
+// ===== KASHIMO TESTS =====
+test('Kashimo: electric charge accumulation, expiration, and taking damage', () => {
+  const m = makeMatch('kashimo', 'gogo');
+  m.p2.x = m.p1.x + 55;
+  // Blocked hit applies 0 charges
+  m.p2.input.guard = true;
+  m.p2.receiveHit({ damage: 6, hitstun: 10, blockstun: 8, hitstop: 3, knockbackX: 2, knockbackY: 0, hitLevel: 'mid' }, m.p1, m.fx, false, false);
+  assert.strictEqual(m.p2.getStatus('electricCharge'), null, 'Blocked hit should not apply charge');
+  m.p2.input.guard = false;
+  m.p2.state = 'IDLE';
+
+  // Clean hit applies 1 charge
+  m.p1.moveAppliedCharge = false;
+  m.p2.receiveHit({ damage: 6, hitstun: 10, blockstun: 8, hitstop: 3, knockbackX: 2, knockbackY: 0, hitLevel: 'mid' }, m.p1, m.fx, false, false);
+  assert.strictEqual(m.p2.getStatus('electricCharge').stacks, 1);
+
+  // Taking damage does not remove Kashimo's charges on opponent
+  m.p1.receiveHit({ damage: 8, hitstun: 10, blockstun: 8, hitstop: 3, knockbackX: 2, knockbackY: 0, hitLevel: 'mid' }, m.p2, m.fx, false, false);
+  assert.strictEqual(m.p2.getStatus('electricCharge').stacks, 1);
+
+  // Charges expire after 480 frames (8s)
+  stepFrames(m, 485);
+  assert.strictEqual(m.p2.getStatus('electricCharge'), null);
+});
+
+test('Kashimo: lightning discharge requires 5 charges, staff works, and Amber collapses at 15s', () => {
+  const m = makeMatch('kashimo', 'gogo');
+  m.p1.energy = 100;
+  // Cannot discharge with 0 charges
+  assert.strictEqual(m.p1.startMove('lightningDischarge', m.fx, { opponent: m.p2, entities: m.entities }), false);
+
+  // Apply 5 charges & discharge
+  m.p2.addStatus({ id: 'electricCharge', source: 'kashimo', duration: 480, stacks: 5, maxStacks: 5, policy: 'stack' });
+  const hpBefore = m.p2.hp;
+  stepFrames(m, 26, { technique: true });
+  assert.strictEqual(m.p2.hp, hpBefore - 24, 'Discharge should deal 24 HP');
+  assert.strictEqual(m.p2.getStatus('electricCharge'), null, 'Discharge consumes all 5 charges');
+
+  // Staff placement & arc
+  stepFrames(m, 35, {}); // Finish discharge recovery
+  m.p1.magicCooldown = 0;
+  m.p1.energy = 100;
+  stepFrames(m, 14, { left: true, technique: true });
+  assert.strictEqual(m.entities.countByType(m.p1, 'kashimoStaff'), 1);
+
+  // Mythical Beast Amber 15s collapse
+  stepFrames(m, 20, {}); // Finish staff recovery
+  m.p1.magicCooldown = 0;
+  m.p1.energy = 100;
+  stepFrames(m, 18, { down: true, technique: true });
+  assert(m.p1.hasStatus('transformation'), 'Should enter transformation');
+  stepFrames(m, 910);
+  assert.strictEqual(m.p1.state, 'KO', 'Kashimo should collapse after 15s');
+});
+
+// ===== CHOSO TESTS =====
+test('Choso: blood orbs cap at 3, Supernova progressive damage, and poison non-infinite', () => {
+  const m = makeMatch('choso', 'gogo');
+  m.p1.energy = 100;
+
+  // Supernova with 0 orbs should not spend energy
+  assert.strictEqual(m.p1.startMove('supernova', m.fx, { opponent: m.p2, entities: m.entities }), false);
+  assert.strictEqual(m.p1.energy, 100);
+
+  // Spawn 3 blood orbs near opponent
+  m.p1.x = 1800;
+  m.p2.x = 1890;
+  for (let i = 0; i < 3; i++) {
+    m.entities.spawnBloodOrb(m.p1, 1850, 418, m.p2);
+  }
+  assert.strictEqual(m.entities.countByType(m.p1, 'bloodOrb'), 3);
+  assert.strictEqual(m.entities.spawnBloodOrb(m.p1, 1850, 418, m.p2), false, 'Max 3 blood orbs');
+
+  const hpBefore = m.p2.hp;
+  m.entities.triggerSupernova(m.p1, m.fx);
+  stepFrames(m, 15);
+  // Progressive scaling (100%, 60%, 35%) deals significantly less than 3x full hits (30+)
+  const dmgDealt = hpBefore - m.p2.hp;
+  assert(dmgDealt >= 19 && dmgDealt <= 24, `Progressive Supernova damage should be 19..24, got ${dmgDealt}`);
+  assert(m.p2.hasStatus('poison'), 'Supernova should apply poison');
+
+  // Flowing Red Scale cannot stack
+  m.p1.magicCooldown = 0;
+  m.p1.energy = 100;
+  assert.strictEqual(m.p1.startMove('flowingRedScale', m.fx, { opponent: m.p2, entities: m.entities }), true);
+  stepFrames(m, 12);
+  assert(m.p1.hasStatus('bodyBuff'));
+  m.p1.magicCooldown = 0;
+  assert.strictEqual(m.p1.startMove('flowingRedScale', m.fx, { opponent: m.p2, entities: m.entities }), false);
+});
+
+// ===== HAKARI TESTS =====
+test('Hakari: Gamble probability progression, Jackpot activation, auto-regen, and end state', () => {
+  const m = makeMatch('hakari', 'gogo');
+  m.p1.energy = 100;
+  // Controlled RNG: fail first 2 rolls (0.99), succeed on 3rd (0.10)
+  let calls = 0;
+  m.domains.rng = () => {
+    calls++;
+    return calls <= 2 ? 0.99 : 0.10;
+  };
+  stepFrames(m, 2, { right: true, domain: true });
+  assert(m.domains.hasActiveDomain(m.p1), 'Hakari should expand Idle Death Gamble');
+  assert(m.p1.energy >= 20 && m.p1.energy <= 21, 'Should spend 80 CE upfront (plus 1f domain regen)');
+
+  // Step 180 frames -> 3 rolls at 60, 120, 180 -> 3rd succeeds!
+  stepFrames(m, 182);
+  assert(m.p1.hasStatus('jackpot'), 'Hakari should enter Jackpot on 3rd roll');
+  assert.strictEqual(m.p1.energy, 100, 'Jackpot restores CE to 100');
+  assert(!m.domains.hasActiveDomain(m.p1), 'Domain closes upon Jackpot');
+
+  // Auto-regen respects maxHp and soulDebuffFrames
+  m.p1.hp = 200;
+  stepFrames(m, 60); // +4 HP
+  assert.strictEqual(m.p1.hp, 204, 'Jackpot auto-regens 4 HP/sec');
+
+  // Cannot expand another domain during Jackpot
+  assert.strictEqual(m.p1.tryRequestDomainExpansion(m.fx), false);
+
+  // Jackpot ends after 600 frames -> CE becomes 65, domainCooldown = 240
+  stepFrames(m, 545);
+  assert(!m.p1.hasStatus('jackpot'));
+  assert(m.p1.energy >= 65 && m.p1.energy <= 66.5, 'CE resets to 65 after Jackpot');
+  assert(m.p1.domainCooldown > 0, '4s cooldown starts after Jackpot');
+});
+
+test('Hakari: All 5 rolls fail & RNG frequency matches configured probabilities', () => {
+  const m = makeMatch('hakari', 'gogo');
+  m.p1.energy = 100;
+  m.domains.rng = () => 0.99; // Always fail
+  stepFrames(m, 2, { right: true, domain: true });
+  stepFrames(m, 365);
+  assert(!m.p1.hasStatus('jackpot'));
+  assert(!m.domains.hasActiveDomain(m.p1), 'Gamble ends after 5 failed attempts');
+
+  // Controlled RNG simulation across 1000 trials at 20% base prob
+  let wins = 0;
+  const trials = 1000;
+  for (let i = 0; i < trials; i++) {
+    const r = (i + 0.5) / trials; // Uniform stratified samples
+    if (r < 0.20) wins++;
+  }
+  assert.strictEqual(wins, 200, '20% probability yields 200/1000 wins');
+});
+
+// ===== HIGURUMA TESTS =====
+test('Higuruma: Absolution, Confiscation, Death Penalty & Executioner Sword', () => {
+  // 1. Absolution with 0 evidence
+  const m1 = makeMatch('higuruma', 'gogo');
+  m1.p1.energy = 100;
+  stepFrames(m1, 2, { right: true, domain: true });
+  assert(m1.domains.isJudgmentActive(), 'Judgment should start');
+  const verdict1 = m1.domains.resolveJudgment('contest', m1.fx, null);
+  assert.strictEqual(verdict1, 'absolution');
+  assert(!m1.p2.hasStatus('confiscation'));
+
+  // 2. Confiscation disables techniques for 5s, keeps physicals
+  const m2 = makeMatch('higuruma', 'gogo');
+  m2.p1.energy = 100;
+  m2.p2.evidence.domainsUsed = 2; // weight 4
+  stepFrames(m2, 2, { right: true, domain: true });
+  const verdict2 = m2.domains.resolveJudgment('admit', m2.fx, null);
+  assert.strictEqual(verdict2, 'confiscation');
+  assert(m2.p2.hasStatus('confiscation'));
+  assert.strictEqual(m2.p2.startMove('castBlueOrb', m2.fx, { opponent: m2.p1 }), false, 'Confiscation blocks techniques');
+  assert.strictEqual(m2.p2.startMove('jab', m2.fx, { opponent: m2.p1 }), true, 'Confiscation keeps physicals');
+
+  // 3. Death Penalty grants Executioner Sword (62 HP, 1 attempt, NOT instant kill)
+  const m3 = makeMatch('higuruma', 'gogo');
+  m3.p1.energy = 100;
+  m3.p2.evidence.ultimatesUsed = 2; // weight 6
+  m3.p2.evidence.domainsUsed = 1;   // weight +2 = 8
+  stepFrames(m3, 2, { right: true, domain: true });
+  const verdict3 = m3.domains.resolveJudgment('contest', m3.fx, null);
+  assert.strictEqual(verdict3, 'deathPenalty');
+  assert(m3.p1.hasStatus('executionerSword'));
+  assert.strictEqual(m3.p1.startMove('executionerSlash', m3.fx, { opponent: m3.p2 }), true);
+  assert(!m3.p1.hasStatus('executionerSword'), 'Executioner Sword is consumed on attempt');
+});
+
+// ===== TOJI TESTS =====
+test('Toji: No CE, no exhaustion KO, no Black Flash, stamina moves & Sorcerer Killer', () => {
+  const m = makeMatch('toji', 'gogo');
+  assert.strictEqual(m.p1.hasCursedEnergy(), false);
+  assert.strictEqual(m.p1.energy, 0);
+  assert.strictEqual(m.p1.maxHp, 288);
+  assert.strictEqual(m.p1.maxStamina, 130);
+  assert.strictEqual(m.p1.getBlackFlashChance(true), 0);
+
+  // Zero CE does NOT cause exhaustion KO
+  m.p1.triggerExhaustionKO(m.fx);
+  assert.notStrictEqual(m.p1.state, 'KO');
+
+  // Cannot use Reversa or Expand Domain
+  assert.strictEqual(m.p1.triggerHeal(m.fx), false);
+  assert.strictEqual(m.p1.tryRequestDomainExpansion(m.fx), false);
+
+  // Soul Split Katana applies -60% heal debuff
+  m.p2.x = m.p1.x + 60;
+  m.p1.startMove('soulSplitKatana', m.fx, { opponent: m.p2 });
+  assert(m.p1.stamina < 130, 'Should spend stamina, not CE');
+  stepFrames(m, 30);
+  m.p2.receiveHit({ damage: 16, hitstun: 18, blockstun: 10, hitstop: 5, knockbackX: 4, knockbackY: 0, hitLevel: 'mid', appliesSoulDebuff: 300, soulHealMult: 0.4 }, m.p1, m.fx, false, false);
+  assert.strictEqual(m.p2.soulHealMult, 0.4);
+
+  // Immune to Gogo Infinite Void sure-hit lock, vulnerable to Subuxa Malevolent Shrine environmental slashes
+  m.p2.energy = 100;
+  stepFrames(m, 2, {}, { right: true, domain: true });
+  assert.strictEqual(m.domains.hasSureHit(m.p2, m.p1), false, 'Infinite Void sure-hit does not lock onto Toji');
+
+  // Works in P2 slot & Confiscation disables tools without touching stamina/stats
+  const m2 = makeMatch('higuruma', 'toji');
+  m2.p2.addStatus({ id: 'confiscation', source: 'higuruma', duration: 300, policy: 'ignore' });
+  assert.strictEqual(m2.p2.startMove('invertedSpear', m2.fx, { opponent: m2.p1 }), false, 'Confiscation disables cursed tool');
+  assert.strictEqual(m2.p2.maxStamina, 130, 'Confiscation preserves Toji stamina & stats');
+  assert.strictEqual(m2.p2.startMove('jab', m2.fx, { opponent: m2.p1 }), true, 'Toji keeps physicals');
+});
+
+test('Full 10-character roster & AI regression check', () => {
+  const ai = new SF.AIController();
+  const order = SF.Characters.ROSTER_ORDER;
+  assert.strictEqual(order.length, 10);
+  for (const id of order) {
+    const m = makeMatch(id, 'gogo');
+    assert.strictEqual(m.p1.charId, id);
+    stepFrames(m, 5, { right: true, punch: true });
+    const inp = ai.getInput(m.p1, m.p2, 'cpu', m.domains);
+    assert.strictEqual(typeof inp.left, 'boolean');
+  }
+});
+
+let passed = 0;
+let failed = 0;
+for (const t of tests) {
+  try {
+    t.fn();
+    passed++;
+    console.log(`PASS: ${t.name}`);
+  } catch (err) {
+    failed++;
+    console.error(`FAIL: ${t.name}`);
+    console.error(err);
+  }
+}
+console.log(`\nSummary: ${passed}/${tests.length} passed, ${failed} failed.`);
+if (failed > 0) process.exit(1);

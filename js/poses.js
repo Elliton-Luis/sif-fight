@@ -457,8 +457,8 @@ window.StickFight = window.StickFight || {};
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
 
-    // Todo has a slightly broader, heavier athletic build
-    const lw = (!silhouetteOnly && charId === 'todo') ? lineWidth * 1.24 : lineWidth;
+    // Todo & Toji have a broader, heavier athletic build
+    const lw = (!silhouetteOnly && (charId === 'todo' || charId === 'toji')) ? lineWidth * 1.22 : lineWidth;
 
     const drawSeg = (a, b, stroke, width) => {
       ctx.strokeStyle = stroke;
@@ -516,6 +516,14 @@ window.StickFight = window.StickFight || {};
         ctx.lineTo(midX + 5, midY - 4);
         ctx.moveTo(midX - 5, midY + 4);
         ctx.lineTo(midX + 5, midY + 4);
+        ctx.stroke();
+      } else if (charId === 'higuruma') {
+        // Formal suit tie on torso
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 3.2;
+        ctx.beginPath();
+        ctx.moveTo(j.shoulder.x, j.shoulder.y + 3);
+        ctx.lineTo((j.hip.x + j.shoulder.x) * 0.5 + 2 * facing, (j.hip.y + j.shoulder.y) * 0.5 + 6);
         ctx.stroke();
       }
     }
@@ -642,6 +650,54 @@ window.StickFight = window.StickFight || {};
         ctx.lineTo(hx + 12, hy - 4);
         ctx.closePath();
         ctx.fill();
+      } else if (charId === 'kashimo') {
+        // Twin cyan lightning hair buns
+        ctx.fillStyle = '#67e8f9';
+        ctx.beginPath();
+        ctx.arc(hx - 10, hy - 11, 5.5, 0, Math.PI * 2);
+        ctx.arc(hx + 10, hy - 11, 5.5, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (charId === 'choso') {
+        // Twin dark pigtails + blood stripe across nose
+        ctx.fillStyle = '#1e1b4b';
+        ctx.beginPath();
+        ctx.arc(hx - 11, hy - 10, 5, 0, Math.PI * 2);
+        ctx.arc(hx + 11, hy - 10, 5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#991b1b';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(hx - r + 2, hy);
+        ctx.lineTo(hx + r - 2, hy);
+        ctx.stroke();
+      } else if (charId === 'higuruma') {
+        // Swept dark formal hair
+        ctx.fillStyle = '#1e293b';
+        ctx.beginPath();
+        ctx.arc(hx, hy - 5, r * 0.92, Math.PI, 0);
+        ctx.fill();
+      } else if (charId === 'hakari') {
+        // Spiky purple-tinted pompadour/hair
+        ctx.fillStyle = '#a855f7';
+        ctx.beginPath();
+        ctx.moveTo(hx - 10, hy - 7);
+        ctx.lineTo(hx - 4, hy - 19);
+        ctx.lineTo(hx + 6, hy - 18);
+        ctx.lineTo(hx + 12, hy - 7);
+        ctx.closePath();
+        ctx.fill();
+      } else if (charId === 'toji') {
+        // Dark messy hair + lip scar
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath();
+        ctx.arc(hx, hy - 5, r * 0.95, Math.PI * 0.95, Math.PI * 0.05);
+        ctx.fill();
+        ctx.strokeStyle = '#7f1d1d';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(hx + 4 * f, hy + 4);
+        ctx.lineTo(hx + 9 * f, hy + 7);
+        ctx.stroke();
       } else {
         // Default headband
         ctx.strokeStyle = accentColor;
@@ -678,8 +734,37 @@ window.StickFight = window.StickFight || {};
       ctx.stroke();
     }
 
-    // Glowing fist highlights
-    if (!silhouetteOnly && accentColor) {
+    // Higuruma's Judge Gavel connected to front hand
+    if (!silhouetteOnly && charId === 'higuruma') {
+      const f = facing || 1;
+      ctx.strokeStyle = '#78350f';
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.moveTo(j.fHand.x, j.fHand.y);
+      ctx.lineTo(j.fHand.x + f * 18, j.fHand.y - 16);
+      ctx.stroke();
+      ctx.fillStyle = '#d97706';
+      ctx.strokeStyle = '#fef08a';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(j.fHand.x + f * 14 - 7, j.fHand.y - 24, 14, 10, 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // Toji's Inverted Spear / Blade connected to front hand (no cursed aura!)
+    if (!silhouetteOnly && charId === 'toji') {
+      const f = facing || 1;
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.moveTo(j.fHand.x, j.fHand.y);
+      ctx.lineTo(j.fHand.x + f * 24, j.fHand.y - 14);
+      ctx.stroke();
+    }
+
+    // Glowing fist highlights (skipped for Toji who has no Cursed Energy)
+    if (!silhouetteOnly && accentColor && charId !== 'toji') {
       ctx.fillStyle = accentColor;
       ctx.beginPath();
       ctx.arc(j.fHand.x, j.fHand.y, charId === 'todo' ? 5.0 : 4.2, 0, Math.PI * 2);

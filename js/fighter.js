@@ -53,6 +53,10 @@ window.StickFight = window.StickFight || {};
       this.reset(config.facing);
     }
 
+    hasCursedEnergy() {
+      return !this.charDef || !this.charDef.capabilities || this.charDef.capabilities.hasCursedEnergy !== false;
+    }
+
     setCharacter(charId, useAltPalette = false) {
       const def = SF.Characters.getCharacter(charId);
       this.charId = def.id;
@@ -61,6 +65,10 @@ window.StickFight = window.StickFight || {};
       this.color = useAltPalette ? def.altColor : def.color;
       this.accent = useAltPalette ? def.altAccent : def.accent;
       this.domainName = def.domain ? def.domain.name : '';
+      this.maxHp = (def.stats && def.stats.maxHp) || 250;
+      this.maxStamina = (def.stats && def.stats.maxStamina) || 100;
+      this.maxEnergy = this.hasCursedEnergy() ? 100 : 0;
+      this.maxReserve = this.hasCursedEnergy() ? 50 : 0;
     }
 
     reset(facing) {
@@ -73,7 +81,7 @@ window.StickFight = window.StickFight || {};
 
       this.hp = this.maxHp;
       this.stamina = this.maxStamina;
-      this.energy = 35;
+      this.energy = this.hasCursedEnergy() ? 35 : 0;
       this.reserveEnergy = this.maxReserve;
       this.exhausted = false;
       this.magicCooldown = 0;
@@ -86,6 +94,7 @@ window.StickFight = window.StickFight || {};
       this.inOwnDomain = false;
 
       // Status effects
+      this.statusEffects = [];
       this.soulDebuffFrames = 0;   // Itadori's Soul Strike (-50% heal efficiency)
       this.captureImmunity = 0;    // Anti-infinite Megumi Toad capture cooldown
       this.delayedImpacts = [];    // Itadori's Divergent Fist delayed 2nd hit
@@ -97,6 +106,12 @@ window.StickFight = window.StickFight || {};
       // Body Reinforcement (pure physical CE mode) & Boogie Woogie facing lock
       this.bodyReinforceActive = false;
       this.facingLockFrames = 0;
+      this.transformationUsed = false;
+      this.moveAppliedCharge = false;
+      this.domainCooldown = 0;
+      this.judgmentUsed = false;
+      this.judgeStanceFrames = 0;
+      this.evidence = { ultimatesUsed: 0, domainsUsed: 0, techsUsed: 0, hitsLanded: 0, damageDealt: 0 };
 
       // Reversa & Domain edge-intent locks (prevents accidental triggers)
       this.reversaHoldFrames = 0;
@@ -114,6 +129,7 @@ window.StickFight = window.StickFight || {};
       this.moveReinforced = false;
       this.moveHasHit = false;
       this.moveWasBlocked = false;
+      this.moveAppliedCharge = false;
       this.magicSpawned = false;
       this.usedHitIndices = new Set();
       this.lungedHitIndices = new Set();
@@ -193,6 +209,9 @@ window.StickFight = window.StickFight || {};
     }
 
     getBlackFlashChance(heavy = false) {
+      if (!this.hasCursedEnergy() || (this.charDef.capabilities && this.charDef.capabilities.blackFlash === false)) {
+        return 0;
+      }
       const bf = this.charDef.blackFlash;
       const heavyBoost = heavy ? 0.05 : 0;
       return Math.min(bf.max, bf.base + this.blackFlashBonus + heavyBoost);
@@ -266,6 +285,10 @@ window.StickFight = window.StickFight || {};
     }
 
     triggerReserveEnergy(fx) {
+      if (!this.hasCursedEnergy()) {
+        fx.spawnText(this.x, this.y - 134, 'SEM ENERGIA AMALDIÇOADA!', '#94a3b8');
+        return false;
+      }
       if (this.reserveEnergy <= 0 || this.energy >= this.maxEnergy || this.state === 'KO') return false;
       const needed = this.maxEnergy - this.energy;
       const transfer = Math.min(RESERVE_CHUNK, this.reserveEnergy, needed);
@@ -301,7 +324,7 @@ window.StickFight = window.StickFight || {};
         return true;
       }
 
-      const healMult = this.soulDebuffFrames > 0 ? 0.5 : 1.0;
+      const healMult = this.soulDebuffFrames > 0 ? (this.soulHealMult || 0.5) : 1.0;
       const oldHp = this.hp;
       this.hp = Math.min(this.maxHp, this.hp + HEAL_HP_AMOUNT * healMult);
       const healed = Math.round(this.hp - oldHp);
@@ -344,7 +367,7 @@ window.StickFight = window.StickFight || {};
     }
 
     triggerExhaustionKO(fx) {
-      if (this.state === 'KO') return;
+      if (!this.hasCursedEnergy() || this.state === 'KO') return;
       this.energy = 0;
       this.exhausted = true;
       this.simpleDomainActive = false;
@@ -377,8 +400,12 @@ window.StickFight = window.StickFight || {};
       const isTechMove = Boolean(move.isMagic || move.isCursedMelee || move.isUtility || move.isSummonMove);
 
       if (isTechMove) {
-        if (this.bodyReinforceActive) {
+              if (this.bodyReinforceActive) {
           fx.spawnText(this.x, this.y - 134, 'MODO REFORÇO: SÓ KOKUSEN!', '#f59e0b');
+          return false;
+        }
+        if (this.hasStatus('confiscation')) {
+          fx.spawnText(this.x, this.y - 134, 'CONFISCADO!', '#eab308');
           return false;
         }
         if (this.isDomainShielding()) {
@@ -387,6 +414,10 @@ window.StickFight = window.StickFight || {};
         }
         if (this.techniqueBurnout) {
           fx.spawnText(this.x, this.y - 134, 'TÉCNICA QUEIMADA!', '#ef4444');
+          return false;
+        }
+        if (move.isExecutioner && !this.hasStatus('executionerSword')) {
+          fx.spawnText(this.x, this.y - 134, 'SEM PENA DE MORTE!', '#eab308');
           return false;
         }
         if (move.isUltimate) {
@@ -401,14 +432,58 @@ window.StickFight = window.StickFight || {};
             return false;
           }
           this.ultimateUsed = true;
+          this.evidence.ultimatesUsed++;
           this.energy = Math.min(this.energy, 6);
           this.magicCooldown = move.cooldown;
           fx.spawnText(this.x, this.y - 146, `${move.name}!`, move.magicType === 'hollowPurple' ? '#c084fc' : '#ffffff');
         } else {
+          const entities = ctx.entities;
+
           // Special pre-checks so unavailable commands never consume energy or cooldown!
           if (move.utilityType === 'boogieSwapStone') {
             if (!projectiles || !projectiles.getActiveStone(this)) {
               fx.spawnText(this.x, this.y - 134, 'SEM PEDRA ATIVA!', '#a78bfa');
+              return false;
+            }
+          }
+          if (move.utilityType === 'lightningDischarge') {
+            const ch = opponent ? opponent.getStatus('electricCharge') : null;
+            if (!ch || ch.stacks < 5) {
+              fx.spawnText(this.x, this.y - 134, `PRECISA 5 CARGAS (${ch ? ch.stacks : 0}/5)!`, '#22d3ee');
+              return false;
+            }
+            const maxR = (this.stageRight - this.stageLeft) * 0.65;
+            if (Math.abs(opponent.x - this.x) > maxR) {
+              fx.spawnText(this.x, this.y - 134, 'FORA DE ALCANCE!', '#22d3ee');
+              return false;
+            }
+          }
+          if (move.utilityType === 'mythicalBeastAmber') {
+            if (this.transformationUsed || this.hasStatus('transformation')) {
+              fx.spawnText(this.x, this.y - 134, 'JÁ UTILIZADA!', '#22d3ee');
+              return false;
+            }
+            const req = this.scaleEnergyCost(60);
+            if (this.energy < req) {
+              fx.spawnText(this.x, this.y - 134, `PRECISA ${req} CE!`, '#22d3ee');
+              return false;
+            }
+          }
+          if (move.utilityType === 'convergence') {
+            if (entities && entities.countByType(this, 'bloodOrb') >= 3) {
+              fx.spawnText(this.x, this.y - 134, 'LIMITE (3) ESFERAS!', '#dc2626');
+              return false;
+            }
+          }
+          if (move.utilityType === 'supernova') {
+            if (!entities || !entities.getByType(this, 'bloodOrb').some((o) => !o.detonating)) {
+              fx.spawnText(this.x, this.y - 134, 'SEM ESFERAS!', '#dc2626');
+              return false;
+            }
+          }
+          if (move.utilityType === 'flowingRedScale' || move.utilityType === 'roughEnergy') {
+            if (this.hasStatus('bodyBuff')) {
+              fx.spawnText(this.x, this.y - 134, 'FORTALECIMENTO JÁ ATIVO!', '#dc2626');
               return false;
             }
           }
@@ -420,21 +495,53 @@ window.StickFight = window.StickFight || {};
             }
           }
 
-          let cost = move.energyCost || 0;
-          if (move.isSummonMove && domains) {
-            cost = Math.round(cost * domains.getSummonCostMultiplier(this));
-          }
-          cost = this.scaleEnergyCost(cost);
-          if (this.magicCooldown > 0 || (cost > 0 && this.energy < cost)) {
-            return false;
-          }
-          if (cost > 0) {
-            this.energy = Math.max(0, this.energy - cost);
-          }
-          this.magicCooldown = move.cooldown || 20;
-          if (cost > 0 && this.energy <= 0) {
-            this.triggerExhaustionKO(fx);
-            return true;
+          if (move.isSorcererKiller) {
+            if (this.ultimateUsed) {
+              fx.spawnText(this.x, this.y - 134, 'CAÇADOR JÁ USADO!', '#94a3b8');
+              return false;
+            }
+            const stmReq = this.maxStamina * (move.staminaPctReq || 0.8);
+            if (this.magicCooldown > 0 || this.stamina < stmReq) {
+              fx.spawnText(this.x, this.y - 134, 'SEM STAMINA (80%)!', '#94a3b8');
+              return false;
+            }
+            this.ultimateUsed = true;
+            this.stamina = Math.max(0, this.stamina - this.maxStamina * (move.staminaPctCost || 0.7));
+            this.magicCooldown = move.cooldown || 40;
+          } else if (move.staminaPctCost) {
+            const stmCost = this.maxStamina * move.staminaPctCost;
+            if (this.magicCooldown > 0 || this.stamina < stmCost) {
+              fx.spawnText(this.x, this.y - 134, 'SEM STAMINA!', '#94a3b8');
+              return false;
+            }
+            this.stamina = Math.max(0, this.stamina - stmCost);
+            this.magicCooldown = move.cooldown || 25;
+          } else {
+            let cost = move.energyCost || 0;
+            if (move.utilityType === 'staffControl') {
+              cost = (entities && entities.countByType(this, 'kashimoStaff') > 0) ? 16 : 10;
+            } else if (move.utilityType === 'mythicalBeastAmber') {
+              cost = 45;
+            }
+            if (move.isSummonMove && domains) {
+              cost = Math.round(cost * domains.getSummonCostMultiplier(this));
+            }
+            cost = this.hasStatus('jackpot') ? 0 : this.scaleEnergyCost(cost);
+            if (this.magicCooldown > 0 || (cost > 0 && this.energy < cost)) {
+              return false;
+            }
+            if (cost > 0) {
+              this.energy = Math.max(0, this.energy - cost);
+            }
+            if (move.isExecutioner) {
+              this.removeStatus('executionerSword');
+            }
+            this.evidence.techsUsed++;
+            this.magicCooldown = move.cooldown || 20;
+            if (cost > 0 && this.energy <= 0) {
+              this.triggerExhaustionKO(fx);
+              return true;
+            }
           }
         }
       }
@@ -442,7 +549,7 @@ window.StickFight = window.StickFight || {};
       // Optional Cursed Reinforcement (+25% damage on physical move for 5 CE, reduced by Kokusen)
       let reinforced = false;
       const reinforceCost = this.scaleEnergyCost(REINFORCE_COST);
-      if (ctx.reinforced && !isTechMove && !move.isThrow && !this.techniqueBurnout && this.energy >= reinforceCost) {
+      if (this.hasCursedEnergy() && ctx.reinforced && !isTechMove && !move.isThrow && !this.techniqueBurnout && this.energy >= reinforceCost) {
         this.energy = Math.max(0, this.energy - reinforceCost);
         reinforced = true;
         if (this.energy <= 0) {
@@ -458,6 +565,7 @@ window.StickFight = window.StickFight || {};
       this.moveReinforced = reinforced;
       this.moveHasHit = false;
       this.moveWasBlocked = false;
+      this.moveAppliedCharge = false;
       this.magicSpawned = false;
       this.usedHitIndices.clear();
       this.lungedHitIndices.clear();
@@ -500,7 +608,8 @@ window.StickFight = window.StickFight || {};
       this.dashDir = this.isHoldingBack() ? -1 : 1;
       this.state = 'DASH';
       this.stateFrame = 0;
-      this.vx = this.facing * this.dashDir * (this.dashDir === 1 ? DASH_FWD_SPEED : DASH_BACK_SPEED);
+      const dashMult = (this.charDef.stats && this.charDef.stats.dashMult) || 1.0;
+      this.vx = this.facing * this.dashDir * (this.dashDir === 1 ? DASH_FWD_SPEED : DASH_BACK_SPEED) * dashMult;
       this.invulnFrames = this.dashDir === -1 ? 6 : 0;
 
       SF.Sound.dash();
@@ -521,7 +630,58 @@ window.StickFight = window.StickFight || {};
       fx.spawnDust(this.x, this.groundY, 0, 6);
     }
 
-    update(opponent, fx, projectiles, summons, domains, allowControl) {
+    addStatus(cfg) {
+      return SF.StatusManager ? SF.StatusManager.apply(this, cfg) : null;
+    }
+
+    getStatus(id) {
+      return SF.StatusManager ? SF.StatusManager.get(this, id) : null;
+    }
+
+    hasStatus(id) {
+      return SF.StatusManager ? SF.StatusManager.has(this, id) : false;
+    }
+
+    removeStatus(id) {
+      return SF.StatusManager ? SF.StatusManager.remove(this, id) : false;
+    }
+
+    activateJackpot(fx, showBanner = null) {
+      if (this.hasStatus('jackpot') || this.state === 'KO') return false;
+      this.energy = this.maxEnergy;
+      SF.Sound.jackpot();
+      if (fx) {
+        fx.screenFlash = { color: 'rgba(34, 197, 94, 0.36)', life: 0, maxLife: 18 };
+        fx.spawnMagicExplosion(this.x, this.y - 68, '#22c55e', '#fef08a');
+        fx.spawnText(this.x, this.y - 150, 'JACKPOT!!', '#4ade80');
+      }
+      if (showBanner) showBanner('JACKPOT! 10s', 65);
+      this.addStatus({
+        id: 'jackpot',
+        source: 'hakari',
+        duration: 600, // 10 seconds
+        tickInterval: 15, // +1 HP every 15f = 4 HP/s
+        intensity: 0.10,
+        policy: 'ignore',
+        color: '#22c55e',
+        onTick: (f) => {
+          if (f.state === 'KO' || f.hp >= f.maxHp) return;
+          const healMult = f.soulDebuffFrames > 0 ? (f.soulHealMult || 0.5) : 1.0;
+          f.hp = Math.min(f.maxHp, f.hp + 1 * healMult);
+        },
+        onExpire: (f, _eff, fxObj) => {
+          f.energy = Math.min(f.maxEnergy, 65);
+          f.domainCooldown = 240; // 4s cooldown before next expansion
+          if (fxObj) fxObj.spawnText(f.x, f.y - 140, 'FIM DO JACKPOT', '#94a3b8');
+        },
+      });
+      return true;
+    }
+
+    update(opponent, fx, projectiles, summons, domains, allowControl, entities = null) {
+      if (SF.StatusManager) {
+        SF.StatusManager.update(this, fx, allowControl);
+      }
       const hasActiveDomain = domains.hasActiveDomain(this);
       const hasUncontestedDomain = domains.hasUncontestedDomain(this);
       const isClashing = domains.isClashing();
@@ -539,6 +699,8 @@ window.StickFight = window.StickFight || {};
       if (this.facingLockFrames > 0) this.facingLockFrames--;
       if (this.magicCooldown > 0) this.magicCooldown--;
       if (this.healCooldown > 0) this.healCooldown--;
+      if (this.domainCooldown > 0) this.domainCooldown--;
+      if (this.judgeStanceFrames > 0) this.judgeStanceFrames--;
       if (this.soulDebuffFrames > 0) this.soulDebuffFrames--;
       if (this.captureImmunity > 0) this.captureImmunity--;
       if (this.parryWindowFrames > 0) this.parryWindowFrames--;
@@ -591,7 +753,9 @@ window.StickFight = window.StickFight || {};
       // - Neutral Domain press = Toggle Simple Domain ON.
       if (allowControl && this.buffer.bodyReinforce > 0 && this.state !== 'KO') {
         this.buffer.bodyReinforce = 0;
-        if (this.bodyReinforceActive) {
+        if (!this.hasCursedEnergy()) {
+          fx.spawnText(this.x, this.y - 134, 'SEM ENERGIA AMALDIÇOADA!', '#94a3b8');
+        } else if (this.bodyReinforceActive) {
           this.bodyReinforceActive = false;
           fx.spawnText(this.x, this.y - 134, 'REFORÇO OFF', '#94a3b8');
         } else if (this.energy > 6 && !hasActiveDomain) {
@@ -615,12 +779,13 @@ window.StickFight = window.StickFight || {};
         } else if (this.simpleDomainActive) {
           this.buffer.domain = 0;
           this.simpleDomainActive = false;
-          fx.spawnText(this.x, this.y - 134, 'DOM. SIMPLES OFF', '#94a3b8');
+          const offTag = this.charDef.capabilities.hollowWickerBasket ? 'CESTO DE VIME OFF' : (this.charDef.capabilities.domainAmplification ? 'AMPLIFICAÇÃO OFF' : 'DOM. SIMPLES OFF');
+          fx.spawnText(this.x, this.y - 134, offTag, '#94a3b8');
         } else if (this.isHoldingForward() && this.charDef.capabilities.expandDomain && this.canAct()) {
           this.buffer.domain = 0;
           this.tryRequestDomainExpansion(fx);
         } else if (
-          this.charDef.capabilities.simpleDomain &&
+          (this.charDef.capabilities.simpleDomain || this.charDef.capabilities.hollowWickerBasket || this.charDef.capabilities.domainAmplification) &&
           !this.techniqueBurnout &&
           this.energy > 0 &&
           this.state !== 'KO' &&
@@ -628,7 +793,8 @@ window.StickFight = window.StickFight || {};
         ) {
           this.buffer.domain = 0;
           this.simpleDomainActive = true;
-          fx.spawnText(this.x, this.y - 134, 'DOM. SIMPLES ON', '#c084fc');
+          const onTag = this.charDef.capabilities.hollowWickerBasket ? 'CESTO DE VIME ON' : (this.charDef.capabilities.domainAmplification ? 'AMPLIFICAÇÃO ON' : 'DOM. SIMPLES ON');
+          fx.spawnText(this.x, this.y - 134, onTag, this.charDef.capabilities.hollowWickerBasket ? '#22d3ee' : '#c084fc');
         } else {
           this.buffer.domain = 0;
         }
@@ -642,7 +808,12 @@ window.StickFight = window.StickFight || {};
         this.bodyReinforceActive = false;
       }
 
-      if (this.bodyReinforceActive) {
+      if (!this.hasCursedEnergy()) {
+        this.energy = 0;
+        this.reserveEnergy = 0;
+      } else if (this.hasStatus('jackpot')) {
+        this.energy = this.maxEnergy;
+      } else if (this.bodyReinforceActive) {
         this.energy = Math.max(0, this.energy - BODY_REINFORCE_DRAIN * this.getEnergyCostMultiplier());
         if (this.energy <= 1) {
           this.bodyReinforceActive = false;
@@ -691,8 +862,11 @@ window.StickFight = window.StickFight || {};
         else if (opponent.x < this.x - 4) this.facing = -1;
       }
 
-      const speedMult = domains.getSpeedMultiplier(this);
-      const moveCtx = { opponent, projectiles, summons, domains };
+      let speedMult = domains.getSpeedMultiplier(this);
+      if (this.hasStatus('transformation')) speedMult *= 1.2;
+      const bodyBuff = this.getStatus('bodyBuff');
+      if (bodyBuff && bodyBuff.source === 'choso') speedMult *= 1.15;
+      const moveCtx = { opponent, projectiles, summons, domains, entities };
 
       switch (this.state) {
         case 'KO':
@@ -832,23 +1006,40 @@ window.StickFight = window.StickFight || {};
         fx.spawnText(this.x, this.y - 134, 'MODO REFORÇO: SEM DOMÍNIO!', '#f59e0b');
         return false;
       }
-      if (!this.charDef.capabilities.expandDomain) return false;
+      if (!this.charDef.capabilities.expandDomain || !this.charDef.domain) return false;
+      if (this.hasStatus('jackpot')) {
+        fx.spawnText(this.x, this.y - 134, 'JÁ EM JACKPOT!', '#22c55e');
+        return false;
+      }
+      if (this.domainCooldown > 0) {
+        fx.spawnText(this.x, this.y - 134, `RECARGA (${Math.ceil(this.domainCooldown / 60)}s)`, '#22c55e');
+        return false;
+      }
+      if (this.charDef.domain.type === 'deadlySentence' && this.judgmentUsed) {
+        fx.spawnText(this.x, this.y - 134, 'JULGAMENTO JÁ USADO!', '#eab308');
+        return false;
+      }
       if (this.techniqueBurnout) {
         fx.spawnText(this.x, this.y - 134, 'TÉCNICA QUEIMADA!', '#ef4444');
         return false;
       }
-      if (this.domainsUsed >= MAX_SAFE_DOMAINS) {
+      const isGamble = this.charDef.domain.category === 'gamble';
+      if (!isGamble && this.domainsUsed >= MAX_SAFE_DOMAINS) {
         this.triggerDomainBurnout(fx);
         return false;
       }
-      const req = this.scaleEnergyCost(DOMAIN_EXPANSION_REQ);
+      const baseReq = this.charDef.domain.reqEnergy || DOMAIN_EXPANSION_REQ;
+      const baseCost = this.charDef.domain.costEnergy || DOMAIN_EXPANSION_COST;
+      const req = this.scaleEnergyCost(baseReq);
       if (this.energy < req) {
         fx.spawnText(this.x, this.y - 134, `SEM ENERGIA (${req})`, '#a855f7');
         return false;
       }
-      const cost = this.scaleEnergyCost(DOMAIN_EXPANSION_COST);
+      const cost = this.scaleEnergyCost(baseCost);
       this.energy = Math.max(0, this.energy - cost);
-      this.domainsUsed++;
+      if (!isGamble) this.domainsUsed++;
+      if (this.charDef.domain.type === 'deadlySentence') this.judgmentUsed = true;
+      this.evidence.domainsUsed++;
       this.wantsDomainExpansion = true;
       return true;
     }
@@ -1052,6 +1243,154 @@ window.StickFight = window.StickFight || {};
           }
         }
         fx.spawnText(this.x, this.y - 138, 'TROCA!', '#c4b5fd');
+        return;
+      }
+
+      if (move.utilityType === 'lightningDischarge' && opponent) {
+        const ch = opponent.getStatus('electricCharge');
+        const maxR = (this.stageRight - this.stageLeft) * 0.65;
+        if (!ch || ch.stacks < 5 || Math.abs(opponent.x - this.x) > maxR || opponent.state === 'KO') {
+          return;
+        }
+        opponent.removeStatus('electricCharge');
+        SF.Sound.kokusen();
+        fx.spawnMagicExplosion(opponent.x, opponent.y - 68, '#22d3ee', '#ffffff');
+        fx.spawnText(opponent.x, opponent.y - 144, 'DESCARGA!', '#67e8f9');
+        opponent.receiveHit({
+          damage: 24,
+          hitstun: 26,
+          blockstun: 14,
+          hitstop: 10,
+          knockbackX: 12,
+          knockbackY: -5,
+          heavy: true,
+          hitLevel: 'mid',
+          isMagic: true,
+        }, this, fx, true);
+        return;
+      }
+
+      if (move.utilityType === 'staffControl' && moveCtx.entities) {
+        const staffs = moveCtx.entities.getByType(this, 'kashimoStaff');
+        if (staffs.length > 0) {
+          const staff = staffs[0];
+          staff.arcVisualFrames = 14;
+          SF.Sound.castEnergy();
+          if (opponent && opponent.state !== 'KO') {
+            const minX = Math.min(this.x, staff.x) - 26;
+            const maxX = Math.max(this.x, staff.x) + 26;
+            if (opponent.x >= minX && opponent.x <= maxX) {
+              opponent.receiveHit({
+                damage: 12,
+                hitstun: 18,
+                blockstun: 10,
+                hitstop: 6,
+                knockbackX: 6,
+                knockbackY: -3,
+                heavy: false,
+                hitLevel: 'mid',
+                isMagic: true,
+              }, this, fx, false);
+              fx.spawnMagicExplosion(opponent.x, opponent.y - 58, '#22d3ee', '#ffffff');
+            }
+          }
+          fx.spawnText(this.x, this.y - 134, 'ARCO ELÉTRICO!', '#22d3ee');
+        } else {
+          moveCtx.entities.spawnStaff(this, this.x + this.facing * 95, this.groundY);
+          SF.Sound.summon();
+          fx.spawnText(this.x, this.y - 134, 'BASTÃO!', '#22d3ee');
+        }
+        return;
+      }
+
+      if (move.utilityType === 'mythicalBeastAmber') {
+        this.transformationUsed = true;
+        SF.Sound.domainExpand();
+        fx.screenFlash = { color: 'rgba(34, 211, 238, 0.35)', life: 0, maxLife: 16 };
+        fx.spawnText(this.x, this.y - 148, 'BESTA MÍTICA ÂMBAR!', '#22d3ee');
+        this.addStatus({
+          id: 'transformation',
+          source: 'kashimo',
+          duration: 900, // 15 seconds
+          tickInterval: 30,
+          intensity: 0.25,
+          policy: 'ignore',
+          color: '#22d3ee',
+          onTick: (f) => {
+            f.hp = Math.max(0, f.hp - 1); // 2 HP/s
+            if (f.hp <= 0) {
+              f.state = 'KO';
+              f.stateFrame = 0;
+              SF.Sound.ko();
+            }
+          },
+          onExpire: (f, _eff, fxObj) => {
+            if (f.state !== 'KO') {
+              f.hp = 0;
+              f.state = 'KO';
+              f.stateFrame = 0;
+              SF.Sound.ko();
+              if (fxObj) fxObj.spawnText(f.x, f.y - 144, 'COLAPSO!', '#ef4444');
+            }
+          },
+        });
+        return;
+      }
+
+      if (move.utilityType === 'convergence' && moveCtx.entities) {
+        if (moveCtx.entities.spawnBloodOrb(this, this.x + this.facing * 72, this.y - 54, opponent)) {
+          SF.Sound.castEnergy();
+          fx.spawnText(this.x, this.y - 134, 'CONVERGÊNCIA!', '#dc2626');
+        }
+        return;
+      }
+
+      if (move.utilityType === 'supernova' && moveCtx.entities) {
+        if (moveCtx.entities.triggerSupernova(this, fx)) {
+          SF.Sound.castFire();
+        }
+        return;
+      }
+
+      if (move.utilityType === 'flowingRedScale') {
+        SF.Sound.castEnergy();
+        fx.spawnText(this.x, this.y - 134, 'ESCAMA VERMELHA!', '#dc2626');
+        this.addStatus({
+          id: 'bodyBuff',
+          source: 'choso',
+          duration: 300, // 5 seconds
+          intensity: 0.15,
+          policy: 'ignore',
+          color: '#dc2626',
+        });
+        return;
+      }
+
+      if (move.utilityType === 'judgeStance') {
+        this.judgeStanceFrames = 24;
+        SF.Sound.block();
+        fx.spawnText(this.x, this.y - 134, 'POSTURA DO JUIZ!', '#eab308');
+        return;
+      }
+
+      if (move.utilityType === 'trainDoors' && moveCtx.entities) {
+        moveCtx.entities.spawnTrainDoors(this, this.x + this.facing * 125, this.groundY);
+        SF.Sound.summon();
+        fx.spawnText(this.x, this.y - 134, 'PORTAS DO TREM!', '#22c55e');
+        return;
+      }
+
+      if (move.utilityType === 'roughEnergy') {
+        SF.Sound.castEnergy();
+        fx.spawnText(this.x, this.y - 134, 'ENERGIA ÁSPERA!', '#22c55e');
+        this.addStatus({
+          id: 'bodyBuff',
+          source: 'hakari',
+          duration: 240, // 4 seconds
+          intensity: 0.15,
+          policy: 'ignore',
+          color: '#22c55e',
+        });
       }
     }
 
@@ -1109,6 +1448,10 @@ window.StickFight = window.StickFight || {};
       }
 
       const pastStartup = this.stateFrame >= m.startup;
+      if (m.autoChainOnHit && this.moveHasHit && this.stateFrame >= m.startup + m.active) {
+        this.startMove(m.autoChainOnHit, fx, moveCtx);
+        return;
+      }
       const canCancelMulti = !m.hits || this.stateFrame >= m.hits[m.hits.length - 1].start;
       if (allowControl && !m.isMagic && !m.isUtility && !m.isSummonMove && !m.isThrow && pastStartup && canCancelMulti && (this.moveHasHit || this.moveWasBlocked)) {
         const cancels = m.cancelOnHit || [];
@@ -1256,6 +1599,19 @@ window.StickFight = window.StickFight || {};
         }
       }
 
+      // 1b. Higuruma Judge Stance: counters 1 conventional physical attack (not throws/ultimates/magic)
+      if (this.judgeStanceFrames > 0 && !hitData.isThrow && !hitData.isUltimate && !hitData.isMagic && !hitData.isDomainStrike) {
+        this.judgeStanceFrames = 0;
+        this.currentMove = null;
+        this.moveName = null;
+        this.state = 'IDLE';
+        this.stateFrame = 0;
+        SF.Sound.parry();
+        fx.spawnHitSpark(hitX, hitY, -attacker.facing, true);
+        fx.spawnText(this.x, this.y - 138, 'POSTURA DO JUIZ!', '#eab308');
+        return { blocked: true, parried: true, damageDealt: 0, hitstop: 8, shake: 5 };
+      }
+
       // 2. Guard Button / Directional Block + Precision Parry (Section 10.2)
       const blocked = this.isBlocking(hitData.hitLevel, sureHit, attacker);
       if (blocked) {
@@ -1327,6 +1683,47 @@ window.StickFight = window.StickFight || {};
         baseDmg *= attacker.charDef.stats.meleeMult;
         if (reinforced) baseDmg *= 1.25;
         if (attacker.bodyReinforceActive) baseDmg *= BODY_REINFORCE_DMG_MULT;
+        if (attacker.hasStatus('transformation')) baseDmg *= 1.25;
+        if (attacker.hasStatus('jackpot')) baseDmg *= 1.10;
+        const atkBuff = attacker.getStatus('bodyBuff');
+        if (atkBuff) baseDmg *= (1 + (atkBuff.intensity || 0.15));
+      }
+
+      // Kashimo Passive: apply electric charges on clean physical/cursedMelee hits (max 1 per move, 2 on Kokusen/Transformation)
+      if ((isPhysical || hitData.appliesElectricCharge) && (attacker.charId === 'kashimo' || hitData.appliesElectricCharge) && !attacker.moveAppliedCharge) {
+        attacker.moveAppliedCharge = true;
+        const addStacks = (isKokusen || attacker.hasStatus('transformation')) ? 2 : 1;
+        this.addStatus({
+          id: 'electricCharge',
+          source: 'kashimo',
+          duration: 480, // 8 seconds
+          stacks: addStacks,
+          maxStacks: 5,
+          policy: 'stack',
+          color: '#22d3ee',
+        });
+      }
+
+      // Choso Passive: apply Blood Poison on clean blood-technique hits (4 HP over 4s, refreshes duration)
+      if (hitData.appliesPoison) {
+        this.addStatus({
+          id: 'poison',
+          source: 'choso',
+          duration: 240, // 4 seconds
+          tickInterval: 60,
+          intensity: 1,
+          policy: 'refresh',
+          color: '#dc2626',
+          onTick: (f, eff, fxObj) => {
+            f.hp = Math.max(0, f.hp - eff.intensity);
+            if (fxObj) fxObj.spawnText(f.x, f.y - 122, '-1 VENENO', '#dc2626');
+            if (f.hp <= 0) {
+              f.state = 'KO';
+              f.stateFrame = 0;
+              SF.Sound.ko();
+            }
+          },
+        });
       }
 
       // Techniques are +20% stronger while attacker's Domain Expansion is active!
@@ -1353,6 +1750,10 @@ window.StickFight = window.StickFight || {};
       } else {
         this.hp = Math.max(0, this.hp - dmg);
       }
+      if (attacker && attacker.evidence) {
+        attacker.evidence.hitsLanded++;
+        attacker.evidence.damageDealt += dmg;
+      }
       this.currentMove = null;
       this.moveName = null;
 
@@ -1365,10 +1766,12 @@ window.StickFight = window.StickFight || {};
         });
       }
 
-      // Itadori's Soul Strike: -50% heal efficiency for 4 seconds!
+      // Itadori's Soul Strike (-50% heal) or Toji's Soul Split Katana (-60% heal):
       if (hitData.appliesSoulDebuff) {
         this.soulDebuffFrames = Math.max(this.soulDebuffFrames, hitData.appliesSoulDebuff);
-        fx.spawnText(this.x, this.y - 148, 'ALMA FERIDA (-50% CURA)', '#fb923c');
+        this.soulHealMult = hitData.soulHealMult || 0.5;
+        const pctOff = Math.round((1 - this.soulHealMult) * 100);
+        fx.spawnText(this.x, this.y - 148, `ALMA FERIDA (-${pctOff}% CURA)`, '#fb923c');
       }
 
       this.vx = attacker.facing * (isKokusen ? hitData.knockbackX * 1.35 : hitData.knockbackX);
@@ -1560,7 +1963,51 @@ window.StickFight = window.StickFight || {};
       if (this.state === 'ATTACK' && this.currentMove && this.currentMove.isUltimate && this.stateFrame < this.currentMove.startup) {
         this.drawChargingUltimate(ctx);
       }
-      if (this.bodyReinforceActive) {
+      const transEff = this.getStatus('transformation');
+      if (transEff) {
+        ctx.save();
+        const cx = this.x;
+        const cy = this.y - 64;
+        ctx.strokeStyle = '#22d3ee';
+        ctx.shadowColor = '#22d3ee';
+        ctx.shadowBlur = 14;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, 34 + Math.sin(this.idleTime * 0.4) * 5, 56, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.fillStyle = '#67e8f9';
+        ctx.font = 'bold 11px monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(`ÂMBAR ${Math.ceil(transEff.duration / 60)}s`, cx, this.y - 134);
+        ctx.restore();
+      }
+
+      const buffEff = this.getStatus('bodyBuff');
+      if (buffEff) {
+        ctx.save();
+        ctx.strokeStyle = buffEff.color || '#dc2626';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(this.x, this.y - 62, 30, 50, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      const chargeEff = this.getStatus('electricCharge');
+      if (chargeEff && chargeEff.stacks > 0) {
+        ctx.save();
+        for (let i = 0; i < chargeEff.stacks; i++) {
+          const px = this.x + (i - (chargeEff.stacks - 1) * 0.5) * 11;
+          const py = this.y - 128 + Math.sin(this.idleTime * 0.25 + i) * 2;
+          ctx.fillStyle = chargeEff.stacks >= 5 ? '#facc15' : '#22d3ee';
+          ctx.beginPath();
+          ctx.arc(px, py, 3.8, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+            if (this.bodyReinforceActive) {
         ctx.save();
         const cx = this.x;
         const cy = this.y - 62;

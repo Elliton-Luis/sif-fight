@@ -9,6 +9,16 @@ window.StickFight = window.StickFight || {};
   const OPEN_DOMAIN_RADIUS = 780;
   const OPEN_SHRINE_RADIUS = 4200; // Open Malevolent Shrine covers the entire 4000px map (no barrier!)
 
+  // Hakari Gamble constants
+  const HAKARI_BASE_PROB = 0.20;
+  const HAKARI_FAIL_INC = 0.05;
+  const HAKARI_MAX_BASE_PROB = 0.40;
+  const HAKARI_HIT_BONUS = 0.05;
+  const HAKARI_MAX_HIT_BONUS = 0.10;
+  const HAKARI_ROLL_INTERVAL = 60;
+  const HAKARI_MAX_ROLLS = 5;
+  const HAKARI_MAX_DURATION = 360; // 6 seconds
+
   // Deterministic visuals across the expanded 4000px arena
   const COSMOS_STARS = Array.from({ length: 140 }, (_, i) => ({
     angle: (i * 2.39996) % (Math.PI * 2),
@@ -29,10 +39,17 @@ window.StickFight = window.StickFight || {};
   class DomainManager {
     constructor() {
       this.entries = []; // 0 = none, 1 = active domain, 2 = DOMAIN CLASH!
+      this.judgment = null;
+      this.rng = Math.random;
     }
 
     clear() {
       this.entries.length = 0;
+      this.judgment = null;
+    }
+
+    isJudgmentActive() {
+      return Boolean(this.judgment);
     }
 
     isClashing() {
@@ -73,6 +90,8 @@ window.StickFight = window.StickFight || {};
       const dom = this.getDominantEntry();
       if (!dom || dom.owner !== fighter) return false;
       if (dom.config.type !== 'infiniteVoid' && dom.config.type !== 'malevolentShrine') return false;
+      // Infinite Void's CE-based sure-hit does NOT auto-lock onto fighters without Cursed Energy (Toji)
+      if (dom.config.type === 'infiniteVoid' && target && target.hasCursedEnergy && !target.hasCursedEnergy()) return false;
       if (target && !this.isPositionInside(dom, target.x)) return false;
       return true;
     }
@@ -100,7 +119,7 @@ window.StickFight = window.StickFight || {};
         ? false
         : (opponent ? Math.abs(opponent.x - originX) <= radius : true);
 
-      this.entries.push({
+      const entry = {
         owner,
         config: cfg,
         originX,
@@ -111,7 +130,13 @@ window.StickFight = window.StickFight || {};
         integrity: cfg.integrity || 15,
         maxIntegrity: cfg.integrity || 15,
         dotTimer: 60,
-      });
+        // Hakari Gamble state
+        gambleBaseProb: HAKARI_BASE_PROB,
+        gambleHitBonus: 0,
+        gambleRolls: 0,
+        gambleLastResult: '',
+      };
+      this.entries.push(entry);
 
       SF.Sound.domainExpand();
       fx.screenFlash = {
@@ -122,6 +147,9 @@ window.StickFight = window.StickFight || {};
 
       if (this.isClashing()) {
         if (showBanner) showBanner('DISPUTA DE DOMÍNIOS!', 75);
+      } else if (cfg.type === 'deadlySentence' && opponent) {
+        this.startJudgment(owner, opponent);
+        if (showBanner) showBanner('SENTENÇA MORTAL — JULGAMENTO!', 70);
       } else {
         const tag = isOpen
           ? `${cfg.name} (ABERTO)!`
@@ -130,6 +158,110 @@ window.StickFight = window.StickFight || {};
       }
 
       return { hitstop: 20, shake: 13 };
+    }
+
+    onFighterPhysicalHit(attacker) {
+      const entry = this.getEntryFor(attacker);
+      if (entry && entry.config.type === 'idleDeathGamble' && !this.isClashing()) {
+        entry.gambleHitBonus = Math.min(HAKARI_MAX_HIT_BONUS, entry.gambleHitBonus + HAKARI_HIT_BONUS);
+      }
+    }
+
+    startJudgment(owner, defendant) {
+      const ev = defendant.evidence || { ultimatesUsed: 0, domainsUsed: 0, techsUsed: 0, hitsLanded: 0, damageDealt: 0 };
+      const score =
+        ev.ultimatesUsed * 3 +
+        ev.domainsUsed * 2 +
+        Math.min(3, Math.floor(ev.techsUsed / 3)) +
+        Math.min(2, Math.floor(ev.hitsLanded / 4)) +
+        Math.min(2, Math.floor(ev.damageDealt / 50));
+
+      let accusation = 'CONDUTA SUSPEITA';
+      if (ev.ultimatesUsed > 0) accusation = 'USO DE TÉCNICA LETAL';
+      else if (ev.domainsUsed > 0) accusation = 'EXPANSÃO DE DOMÍNIO';
+      else if (ev.techsUsed >= 3) accusation = 'USO INTENSO DE TÉCNICAS';
+      else if (ev.damageDealt >= 50) accusation = 'AGRESSÃO GRAVE';
+
+      this.judgment = {
+        owner,
+        defendant,
+        timer: 240, // 4 seconds max real time
+        score,
+        accusation,
+        ev: Object.assign({}, ev),
+      };
+    }
+
+    submitJudgmentInput(defendant, input, fx, showBanner) {
+      if (!this.judgment || this.judgment.defendant !== defendant) return false;
+      if (input.punch) {
+        this.resolveJudgment('contest', fx, showBanner);
+        return true;
+      }
+      if (input.kick) {
+        this.resolveJudgment('admit', fx, showBanner);
+        return true;
+      }
+      if (input.special) {
+        this.resolveJudgment('alt', fx, showBanner);
+        return true;
+      }
+      return false;
+    }
+
+    resolveJudgment(choice, fx, showBanner) {
+      const j = this.judgment;
+      if (!j) return null;
+      this.judgment = null;
+
+      const { owner, defendant, score, ev } = j;
+      let effectiveScore = score;
+      if (choice === 'contest') {
+        if (ev.ultimatesUsed === 0 && ev.domainsUsed === 0) effectiveScore -= 2;
+      } else if (choice === 'alt') {
+        if (ev.techsUsed < 4) effectiveScore -= 1;
+      }
+
+      let verdict = 'absolution';
+      if (choice === 'admit') {
+        verdict = effectiveScore >= 2 ? 'confiscation' : 'absolution';
+      } else if (effectiveScore >= 6) {
+        verdict = 'deathPenalty';
+      } else if (effectiveScore >= 3) {
+        verdict = 'confiscation';
+      }
+
+      if (verdict === 'confiscation') {
+        if (!defendant.techniqueBurnout && !defendant.hasStatus('confiscation')) {
+          defendant.addStatus({
+            id: 'confiscation',
+            source: 'higuruma',
+            duration: 300, // 5 seconds
+            policy: 'ignore',
+            color: '#eab308',
+          });
+        }
+        if (fx) fx.spawnText(defendant.x, defendant.y - 144, 'CONFISCO (5s)!', '#eab308');
+        if (showBanner) showBanner('VEREDITO: CONFISCO!', 65);
+      } else if (verdict === 'deathPenalty') {
+        owner.addStatus({
+          id: 'executionerSword',
+          source: 'higuruma',
+          duration: 360, // 6 seconds
+          stacks: 1,
+          policy: 'replace',
+          color: '#facc15',
+        });
+        if (fx) fx.spawnText(owner.x, owner.y - 144, 'PENA DE MORTE — ESPADA!', '#facc15');
+        if (showBanner) showBanner('VEREDITO: PENA DE MORTE!', 75);
+      } else {
+        if (fx) fx.spawnText(defendant.x, defendant.y - 144, 'ABSOLVIÇÃO!', '#4ade80');
+        if (showBanner) showBanner('VEREDITO: ABSOLVIÇÃO!', 60);
+      }
+
+      // Remove Judgment domain immediately and return to combat
+      this.entries = this.entries.filter((e) => e.owner !== owner || e.config.type !== 'deadlySentence');
+      return verdict;
     }
 
     deactivate(owner, fx) {
@@ -153,6 +285,7 @@ window.StickFight = window.StickFight || {};
     }
 
     getSpeedMultiplier(fighter) {
+      if (fighter.hasCursedEnergy && !fighter.hasCursedEnergy()) return 1.0;
       const dom = this.getDominantEntry();
       if (!dom || dom.owner === fighter) return 1.0;
       if (dom.config.type === 'infiniteVoid' && this.isPositionInside(dom, fighter.x) && !fighter.isDomainShielding()) {
@@ -274,10 +407,20 @@ window.StickFight = window.StickFight || {};
       return false;
     }
 
-    update(p1, p2, fx, roundPhase) {
+    update(p1, p2, fx, roundPhase, showBanner = null) {
+      if (this.judgment) {
+        this.judgment.timer--;
+        if (this.judgment.timer <= 0) {
+          this.resolveJudgment('contest', fx, showBanner);
+        }
+        return;
+      }
+
       if (this.entries.length === 0) return;
 
       for (const e of this.entries) {
+        // Do not advance gamble timers while clashed!
+        if (this.isClashing() && e.config.type === 'idleDeathGamble') continue;
         e.elapsed++;
       }
 
@@ -291,6 +434,28 @@ window.StickFight = window.StickFight || {};
 
       const dom = this.entries[0];
       const victim = dom.owner === p1 ? p2 : p1;
+
+      // Hakari's Idle Death Gamble: fixed 60-frame interval rolls after 60f formation!
+      if (dom.config.type === 'idleDeathGamble') {
+        if (dom.elapsed >= HAKARI_ROLL_INTERVAL && dom.elapsed % HAKARI_ROLL_INTERVAL === 0 && dom.gambleRolls < HAKARI_MAX_ROLLS) {
+          dom.gambleRolls++;
+          const prob = Math.min(0.65, dom.gambleBaseProb + dom.gambleHitBonus);
+          if (this.rng() < prob) {
+            this.entries = this.entries.filter((e) => e !== dom);
+            dom.owner.activateJackpot(fx, showBanner);
+            return;
+          }
+          dom.gambleBaseProb = Math.min(HAKARI_MAX_BASE_PROB, dom.gambleBaseProb + HAKARI_FAIL_INC);
+          dom.gambleHitBonus = 0;
+          if (fx) fx.spawnText(dom.owner.x, dom.owner.y - 134, `APOSTA ${dom.gambleRolls}/${HAKARI_MAX_ROLLS} FALHOU`, '#94a3b8');
+        }
+        if (dom.gambleRolls >= HAKARI_MAX_ROLLS || dom.elapsed >= HAKARI_MAX_DURATION) {
+          this.entries = this.entries.filter((e) => e !== dom);
+          dom.owner.domainCooldown = 240; // 4s cooldown before next expansion
+          if (fx) fx.spawnText(dom.owner.x, dom.owner.y - 134, 'APOSTA ENCERRADA', '#94a3b8');
+          return;
+        }
+      }
 
       if (dom.config.type === 'malevolentShrine' && victim.state !== 'KO') {
         // Only hits if victim is INSIDE the Open Domain's radius (escaping stops the slashes!)
@@ -363,6 +528,44 @@ window.StickFight = window.StickFight || {};
      * Draws crisp screen-space Domain HUD banner/bars at the bottom of the viewport.
      */
     drawHudOverlay(ctx, canvasW, canvasH) {
+      if (this.judgment) {
+        const j = this.judgment;
+        const cx = canvasW * 0.5;
+        const cy = canvasH * 0.44;
+        ctx.save();
+        ctx.fillStyle = 'rgba(10, 12, 20, 0.92)';
+        ctx.strokeStyle = '#eab308';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.roundRect(cx - 260, cy - 95, 520, 190, 12);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#facc15';
+        ctx.font = '900 16px "Segoe UI", system-ui, sans-serif';
+        ctx.fillText(`SENTENÇA MORTAL — ${j.defendant.name} NO TRIBUNAL (${Math.ceil(j.timer / 60)}s)`, cx, cy - 64);
+
+        ctx.fillStyle = '#f8fafc';
+        ctx.font = '700 13px "Segoe UI", system-ui, sans-serif';
+        ctx.fillText(`ACUSAÇÃO: ${j.accusation} · PESO DAS EVIDÊNCIAS: ${j.score}`, cx, cy - 36);
+
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '600 11px "Segoe UI", system-ui, sans-serif';
+        ctx.fillText(`Ultimatos: ${j.ev.ultimatesUsed} | Domínios: ${j.ev.domainsUsed} | Técnicas: ${j.ev.techsUsed} | Dano: ${Math.round(j.ev.damageDealt)}`, cx, cy - 14);
+
+        const defKeys = j.defendant.id === 'p1' ? ['F', 'G', 'H'] : ['Num1', 'Num2', 'Num3'];
+        ctx.fillStyle = '#38bdf8';
+        ctx.font = '700 12px "Segoe UI", system-ui, sans-serif';
+        ctx.fillText(`[${defKeys[0]}] CONTESTAR (-2 peso s/ Ult/Dom)`, cx, cy + 18);
+        ctx.fillStyle = '#fb923c';
+        ctx.fillText(`[${defKeys[1]}] ADMITIR (evita Pena de Morte)`, cx, cy + 40);
+        ctx.fillStyle = '#c084fc';
+        ctx.fillText(`[${defKeys[2]}] DEFESA ALTERNATIVA`, cx, cy + 62);
+        ctx.restore();
+        return;
+      }
+
       if (this.entries.length === 0) return;
 
       const midX = canvasW * 0.5;
@@ -402,7 +605,11 @@ window.StickFight = window.StickFight || {};
           ? 'ABERTO (FUGÍVEL)'
           : (dom.victimTrapped ? 'FECHADO' : 'FECHADO · OPONENTE FORA (QUEBRÁVEL)');
         const closeKey = dom.owner.id === 'p1' ? 'C' : 'Num6';
-        if (!dom.isOpen && !dom.victimTrapped) {
+        if (dom.config.type === 'idleDeathGamble') {
+          const probPct = Math.round(Math.min(0.65, dom.gambleBaseProb + dom.gambleHitBonus) * 100);
+          ctx.fillStyle = '#4ade80';
+          ctx.fillText(`${dom.config.name} · CHANCE JACKPOT: ${probPct}% · TENTATIVA ${dom.gambleRolls}/${HAKARI_MAX_ROLLS}`, midX, baseY + 8);
+        } else if (!dom.isOpen && !dom.victimTrapped) {
           const pct = Math.max(0, dom.integrity / dom.maxIntegrity);
           ctx.fillStyle = 'rgba(0,0,0,0.72)';
           ctx.fillRect(midX - 130, baseY - 12, 260, 7);

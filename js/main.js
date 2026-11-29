@@ -84,6 +84,7 @@ window.StickFight = window.StickFight || {};
   const projectiles = new SF.ProjectileManager();
   const obstacles = new SF.ObstacleManager(WORLD_W, GROUND_Y);
   const summons = new SF.SummonManager();
+  const entities = new SF.EntityManager();
   const domains = new SF.DomainManager();
   const ai = new SF.AIController();
 
@@ -200,10 +201,11 @@ window.StickFight = window.StickFight || {};
     const accent = isAlt ? c.altAccent : c.accent;
     const pct = (val, max) => Math.max(8, Math.min(100, Math.round((val / max) * 100)));
 
-    const speedPct = pct(c.stats.walkFwd, 6.2);
-    const powerPct = pct(c.stats.meleeMult, 1.15);
+    const speedPct = pct(c.stats.walkFwd, 6.6);
+    const powerPct = pct(c.stats.meleeMult, 1.20);
     const staminaPct = pct(c.stats.staminaRegen, 0.68);
-    const bfPct = pct(c.blackFlash.max, 0.8);
+    const hasBF = c.capabilities.blackFlash !== false && c.blackFlash.max > 0;
+    const bfPct = hasBF ? pct(c.blackFlash.max, 0.8) : 0;
 
     const domainText = c.domain
       ? `<span>Domínio: <strong>${c.domain.name}</strong></span><span>${c.domain.incomplete ? 'Incompleto' : 'Completo'} · Int ${c.domain.integrity}</span>`
@@ -234,7 +236,7 @@ window.StickFight = window.StickFight || {};
         <div class="cs-stat-row">
           <span class="cs-stat-label">Black Flash</span>
           <div class="cs-stat-track"><div class="cs-stat-fill" style="width:${bfPct}%;background:${accent}"></div></div>
-          <span class="cs-stat-val">${Math.round(c.blackFlash.base * 100)}%→${Math.round(c.blackFlash.max * 100)}%</span>
+          <span class="cs-stat-val">${hasBF ? `${Math.round(c.blackFlash.base * 100)}%→${Math.round(c.blackFlash.max * 100)}%` : 'Não possui'}</span>
         </div>
       </div>
       <div class="cs-domain-pill${c.domain ? '' : ' none'}">${domainText}</div>
@@ -246,12 +248,17 @@ window.StickFight = window.StickFight || {};
     const caps = c.capabilities;
     const capTag = (label, on) => `<span class="cs-cap${on ? '' : ' off'}">${label}</span>`;
     const cmds = c.commandSummary.map((line) => `<li>• ${line}</li>`).join('');
+    const defLabel = caps.hollowWickerBasket ? 'Cesto de Vime' : (caps.domainAmplification ? 'Amplificação' : 'Dom. Simples');
+    const defOn = Boolean(caps.simpleDomain || caps.hollowWickerBasket || caps.domainAmplification);
+    const ultLabel = caps.transformation ? 'Transformação' : 'Ultimato';
+    const ultOn = Boolean(caps.ultimate || caps.transformation);
     container.innerHTML = `
       <div class="cs-caps">
-        ${capTag('Reversa (RCT)', caps.reversa)}
-        ${capTag('Dom. Simples', caps.simpleDomain)}
+        ${capTag(caps.hasCursedEnergy === false ? 'Sem CE' : 'Energia CE', caps.hasCursedEnergy !== false)}
+        ${capTag(caps.autoRegen ? 'Regen Auto' : 'Reversa (RCT)', Boolean(caps.reversa || caps.autoRegen))}
+        ${capTag(defLabel, defOn)}
         ${capTag(c.domain && c.domain.incomplete ? 'Exp. Incompleta' : 'Expansão', caps.expandDomain)}
-        ${capTag('Ultimato', caps.ultimate)}
+        ${capTag(ultLabel, ultOn)}
       </div>
       <ul class="cs-cmds">${cmds}</ul>
     `;
@@ -260,18 +267,15 @@ window.StickFight = window.StickFight || {};
   function getPreviewPose(charId, t) {
     const L = SF.Poses.LIBRARY;
     const wave = 0.5 + 0.5 * Math.sin(t * 2.6);
-    if (charId === 'gogo') {
-      return SF.Poses.lerpPose(L.idle, L.castPose, 0.52 + 0.14 * wave);
-    }
-    if (charId === 'subuxa') {
-      return SF.Poses.lerpPose(L.idle, L.hookWindup, 0.62 + 0.16 * wave);
-    }
-    if (charId === 'itadori') {
-      return SF.Poses.lerpPose(L.jabWindup, L.uppercutWindup, 0.25 + 0.22 * wave);
-    }
-    if (charId === 'todo') {
-      return SF.Poses.lerpPose(L.idle, L.domainSign, 0.58 + 0.16 * wave);
-    }
+    if (charId === 'gogo') return SF.Poses.lerpPose(L.idle, L.castPose, 0.52 + 0.14 * wave);
+    if (charId === 'subuxa') return SF.Poses.lerpPose(L.idle, L.hookWindup, 0.62 + 0.16 * wave);
+    if (charId === 'itadori') return SF.Poses.lerpPose(L.jabWindup, L.uppercutWindup, 0.25 + 0.22 * wave);
+    if (charId === 'todo') return SF.Poses.lerpPose(L.idle, L.domainSign, 0.58 + 0.16 * wave);
+    if (charId === 'kashimo') return SF.Poses.lerpPose(L.idle, L.heavyStraightWindup, 0.45 + 0.18 * wave);
+    if (charId === 'choso') return SF.Poses.lerpPose(L.idle, L.bowDrawPose, 0.55 + 0.15 * wave);
+    if (charId === 'higuruma') return SF.Poses.lerpPose(L.idle, L.heavyWindup, 0.40 + 0.16 * wave);
+    if (charId === 'hakari') return SF.Poses.lerpPose(L.jabActive, L.domainSign, 0.40 + 0.20 * wave);
+    if (charId === 'toji') return SF.Poses.lerpPose(L.dashFwd, L.hookWindup, 0.50 + 0.16 * wave);
     // megumi
     return SF.Poses.lerpPose(L.crouch, L.castPose, 0.42 + 0.14 * wave);
   }
@@ -462,6 +466,53 @@ window.StickFight = window.StickFight || {};
         pctx.arc(wx, wy, 2.5, 0, Math.PI * 2);
         pctx.fill();
       }
+    } else if (charId === 'kashimo') {
+      for (let i = 0; i < 4; i++) {
+        const a = t * 7 + i * 1.57;
+        pctx.strokeStyle = '#67e8f9';
+        pctx.lineWidth = 2;
+        pctx.beginPath();
+        pctx.moveTo(joints.fHand.x + Math.cos(a) * 8, joints.fHand.y + Math.sin(a) * 8);
+        pctx.lineTo(joints.fHand.x + Math.cos(a + 0.35) * 20, joints.fHand.y + Math.sin(a + 0.35) * 20);
+        pctx.stroke();
+      }
+    } else if (charId === 'choso') {
+      for (let i = 0; i < 3; i++) {
+        const a = t * 2.4 + (i * Math.PI * 2) / 3;
+        const ox = baseX + Math.cos(a) * 42;
+        const oy = baseY - 62 + Math.sin(a) * 18;
+        pctx.fillStyle = '#dc2626';
+        pctx.beginPath();
+        pctx.arc(ox, oy, 6, 0, Math.PI * 2);
+        pctx.fill();
+      }
+    } else if (charId === 'higuruma') {
+      pctx.strokeStyle = '#facc15';
+      pctx.lineWidth = 1.8;
+      pctx.globalAlpha = 0.55;
+      pctx.beginPath();
+      pctx.arc(joints.fHand.x, joints.fHand.y - 12, 16 + Math.sin(t * 4) * 3, 0, Math.PI * 2);
+      pctx.stroke();
+    } else if (charId === 'hakari') {
+      for (let i = 0; i < 2; i++) {
+        const pulse = (t * 0.8 + i * 0.5) % 1;
+        pctx.strokeStyle = i === 0 ? '#22c55e' : '#fef08a';
+        pctx.globalAlpha = (1 - pulse) * 0.6;
+        pctx.lineWidth = 2;
+        pctx.beginPath();
+        pctx.arc(baseX, baseY - 64, 24 + pulse * 36, 0, Math.PI * 2);
+        pctx.stroke();
+      }
+    } else if (charId === 'toji') {
+      pctx.strokeStyle = 'rgba(203, 213, 225, 0.5)';
+      pctx.lineWidth = 2;
+      for (let i = 0; i < 3; i++) {
+        const sy = baseY - 35 - i * 26;
+        pctx.beginPath();
+        pctx.moveTo(baseX - facing * 42, sy);
+        pctx.lineTo(baseX - facing * (14 + Math.sin(t * 6 + i) * 6), sy);
+        pctx.stroke();
+      }
     }
     pctx.restore();
   }
@@ -558,6 +609,7 @@ window.StickFight = window.StickFight || {};
     projectiles.clear();
     obstacles.reset();
     summons.clear();
+    entities.clear();
     domains.clear();
     ai.reset();
     camX = WORLD_W * 0.5;
@@ -644,6 +696,7 @@ window.StickFight = window.StickFight || {};
         if (res) {
           p1.markHitResolved(p1Hit.hitIndex, res.blocked);
           domains.onFighterDamaged(p2, res.damageDealt || 0, fx);
+          if (!res.blocked) domains.onFighterPhysicalHit(p1);
           maxHitstop = Math.max(maxHitstop, res.hitstop);
           maxShake = Math.max(maxShake, res.shake);
           trainingRegenDelay = 90;
@@ -661,6 +714,7 @@ window.StickFight = window.StickFight || {};
         if (res) {
           p2.markHitResolved(p2Hit.hitIndex, res.blocked);
           domains.onFighterDamaged(p1, res.damageDealt || 0, fx);
+          if (!res.blocked) domains.onFighterPhysicalHit(p2);
           maxHitstop = Math.max(maxHitstop, res.hitstop);
           maxShake = Math.max(maxShake, res.shake);
         }
@@ -729,6 +783,17 @@ window.StickFight = window.StickFight || {};
 
     const allowControl = roundPhase === 'FIGHT';
 
+    if (domains.isJudgmentActive()) {
+      const def = domains.judgment.defendant;
+      const defInput = def === p1
+        ? SF.Input.readPlayer('p1', keys)
+        : (mode === 'pvp' ? SF.Input.readPlayer('p2', keys) : ai.getJudgmentInput(def, domains.judgment));
+      domains.submitJudgmentInput(def, defInput, fx, showBanner);
+      domains.update(p1, p2, fx, roundPhase, showBanner);
+      fx.update();
+      return;
+    }
+
     if (roundPhase === 'INTRO') {
       phaseTimer--;
       if (phaseTimer === 28) showBanner('FIGHT!');
@@ -775,8 +840,8 @@ window.StickFight = window.StickFight || {};
       p2.reserveEnergy = p2.maxReserve;
     }
 
-    p1.update(p2, fx, projectiles, summons, domains, allowControl);
-    p2.update(p1, fx, projectiles, summons, domains, allowControl);
+    p1.update(p2, fx, projectiles, summons, domains, allowControl, entities);
+    p2.update(p1, fx, projectiles, summons, domains, allowControl, entities);
 
     if (ui.cheatInfEnergy && ui.cheatInfEnergy.checked) {
       p1.energy = p1.maxEnergy;
@@ -818,6 +883,10 @@ window.StickFight = window.StickFight || {};
       if (sumRes.shake > 0) shakeMag = Math.max(shakeMag, sumRes.shake);
       if (sumRes.banner) showBanner(sumRes.banner, 60);
 
+      const entRes = entities.update(p1, p2, fx, projectiles, domains);
+      if (entRes.hitstop > 0) hitstopFrames = Math.max(hitstopFrames, entRes.hitstop);
+      if (entRes.shake > 0) shakeMag = Math.max(shakeMag, entRes.shake);
+
       // Track projectile/summon damage for Domain Clash integrity
       if (p1.hp < prevP1Hp) domains.onFighterDamaged(p1, prevP1Hp - p1.hp, fx);
       if (p2.hp < prevP2Hp) {
@@ -825,7 +894,7 @@ window.StickFight = window.StickFight || {};
         trainingRegenDelay = 90;
       }
 
-      domains.update(p1, p2, fx, roundPhase);
+      domains.update(p1, p2, fx, roundPhase, showBanner);
     }
 
     // Training mode auto-regen HP & Energy
@@ -849,13 +918,13 @@ window.StickFight = window.StickFight || {};
         p1.energy = Math.min(p1.maxEnergy, p1.energy + 0.18);
       }
     } else if (roundPhase === 'FIGHT') {
-      const p1Dead = p1.hp <= 0 || p1.energy <= 0;
-      const p2Dead = p2.hp <= 0 || p2.energy <= 0;
+      const p1Dead = p1.hp <= 0 || (p1.hasCursedEnergy() && p1.energy <= 0);
+      const p2Dead = p2.hp <= 0 || (p2.hasCursedEnergy() && p2.energy <= 0);
       if (p1Dead && p2Dead) {
         finishRound(null);
       } else if ((p1Dead || p2Dead) && !summons.hasActiveBull()) {
-        if (p2Dead) finishRound(p1, p2.energy <= 0 ? 'EXAUSTÃO' : '');
-        else finishRound(p2, p1.energy <= 0 ? 'EXAUSTÃO' : '');
+        if (p2Dead) finishRound(p1, (p2.hasCursedEnergy() && p2.energy <= 0) ? 'EXAUSTÃO' : '');
+        else finishRound(p2, (p1.hasCursedEnergy() && p1.energy <= 0) ? 'EXAUSTÃO' : '');
       }
     }
 
@@ -877,15 +946,56 @@ window.StickFight = window.StickFight || {};
     syncHud();
   }
 
-  function updateStatusPill(el, fighter) {
+  function updateStatusPill(el, fighter, opponent) {
+    const jackpot = fighter.getStatus('jackpot');
+    if (jackpot) {
+      el.textContent = `JACKPOT ${Math.ceil(jackpot.duration / 60)}s`;
+      el.className = 'status-pill';
+      return;
+    }
+    const trans = fighter.getStatus('transformation');
+    if (trans) {
+      el.textContent = `ÂMBAR ${Math.ceil(trans.duration / 60)}s`;
+      el.className = 'status-pill warn';
+      return;
+    }
+    const sword = fighter.getStatus('executionerSword');
+    if (sword) {
+      el.textContent = `ESPADA ${Math.ceil(sword.duration / 60)}s`;
+      el.className = 'status-pill';
+      return;
+    }
+    if (fighter.hasStatus('confiscation')) {
+      el.textContent = 'CONFISCADO';
+      el.className = 'status-pill warn';
+      return;
+    }
+    if (fighter.hasStatus('poison')) {
+      el.textContent = 'VENENO';
+      el.className = 'status-pill warn';
+      return;
+    }
     if (fighter.bodyReinforceActive) {
       el.textContent = 'REFORÇO';
       el.className = 'status-pill';
       return;
     }
     if (fighter.soulDebuffFrames > 0) {
-      el.textContent = '-50% CURA';
+      const pctOff = Math.round((1 - (fighter.soulHealMult || 0.5)) * 100);
+      el.textContent = `-${pctOff}% CURA`;
       el.className = 'status-pill warn';
+      return;
+    }
+    if (fighter.charId === 'kashimo' && opponent) {
+      const ch = opponent.getStatus('electricCharge');
+      const stacks = ch ? ch.stacks : 0;
+      el.textContent = `CARGAS ${stacks}/5`;
+      el.className = 'status-pill' + (stacks < 5 ? ' dim' : '');
+      return;
+    }
+    if (fighter.charId === 'toji') {
+      el.textContent = fighter.ultimateUsed ? 'CAÇADOR 0/1' : 'CAÇADOR 1/1';
+      el.className = 'status-pill' + (fighter.ultimateUsed ? ' dim' : '');
       return;
     }
     if (fighter.charId === 'megumi') {
@@ -900,47 +1010,53 @@ window.StickFight = window.StickFight || {};
       el.className = 'status-pill' + (fighter.ultimateUsed ? ' dim' : '');
       return;
     }
-    el.textContent = fighter.charDef.passiveName.slice(0, 8).toUpperCase();
+    el.textContent = fighter.charDef.passiveName.slice(0, 10).toUpperCase();
     el.className = 'status-pill dim';
   }
 
+  function syncFighterHud(f, opp, els) {
+    const pct = Math.max(0, (f.hp / f.maxHp) * 100);
+    els.hp.style.width = `${pct}%`;
+    els.hpDrain.style.width = `${pct}%`;
+    els.hpText.textContent = `${Math.ceil(f.hp)} / ${f.maxHp} HP`;
+
+    if (!f.hasCursedEnergy()) {
+      els.energy.style.width = '0%';
+      els.energy.classList.remove('ready', 'danger');
+      els.energyText.textContent = 'SEM CE';
+      els.reserve.textContent = `STM ${Math.floor(f.stamina)}/${f.maxStamina} · FÍSICO`;
+      els.reserve.classList.remove('empty');
+    } else {
+      const bf = Math.round(f.getBlackFlashChance(false) * 100);
+      els.energy.style.width = `${(f.energy / f.maxEnergy) * 100}%`;
+      els.energy.classList.toggle('ready', f.charDef.capabilities.expandDomain && f.energy >= (f.charDef.domain?.reqEnergy || 55) && !f.techniqueBurnout);
+      els.energy.classList.toggle('danger', f.energy <= 15 || f.techniqueBurnout);
+      els.energyText.textContent = f.techniqueBurnout
+        ? 'QUEIMADA!'
+        : (f.energy <= 15 ? `PERIGO ${Math.ceil(f.energy)}` : (domains.hasActiveDomain(f) ? `DOM ${Math.floor(f.energy)}` : `CE ${Math.floor(f.energy)}`));
+      const disc = f.kokusenHits > 0 ? ` · -${Math.round((1 - f.getEnergyCostMultiplier()) * 100)}%CE` : '';
+      els.reserve.textContent = `RES ${Math.floor(f.reserveEnergy)} · BF ${bf}%${disc}`;
+      els.reserve.classList.toggle('empty', f.reserveEnergy <= 0);
+    }
+
+    updateStatusPill(els.status, f, opp);
+    els.stamina.style.width = `${(f.stamina / f.maxStamina) * 100}%`;
+    els.state.textContent = f.currentMove ? f.currentMove.name : f.state;
+  }
+
   function syncHud() {
-    const p1Pct = Math.max(0, (p1.hp / p1.maxHp) * 100);
-    const p2Pct = Math.max(0, (p2.hp / p2.maxHp) * 100);
-    const p1Bf = Math.round(p1.getBlackFlashChance(false) * 100);
-    const p2Bf = Math.round(p2.getBlackFlashChance(false) * 100);
-
-    ui.p1Hp.style.width = `${p1Pct}%`;
-    ui.p1HpDrain.style.width = `${p1Pct}%`;
-    ui.p1HpText.textContent = `${Math.ceil(p1.hp)} / ${p1.maxHp} HP`;
-    ui.p1Energy.style.width = `${(p1.energy / p1.maxEnergy) * 100}%`;
-    ui.p1Energy.classList.toggle('ready', p1.charDef.capabilities.expandDomain && p1.energy >= 55 && !p1.techniqueBurnout);
-    ui.p1Energy.classList.toggle('danger', p1.energy <= 15 || p1.techniqueBurnout);
-    ui.p1EnergyText.textContent = p1.techniqueBurnout
-      ? 'QUEIMADA!'
-      : (p1.energy <= 15 ? `PERIGO ${Math.ceil(p1.energy)}` : (domains.hasActiveDomain(p1) ? `DOM ${Math.floor(p1.energy)}` : `CE ${Math.floor(p1.energy)}`));
-    const p1Disc = p1.kokusenHits > 0 ? ` · -${Math.round((1 - p1.getEnergyCostMultiplier()) * 100)}%CE` : '';
-    ui.p1Reserve.textContent = `RES ${Math.floor(p1.reserveEnergy)} · BF ${p1Bf}%${p1Disc}`;
-    ui.p1Reserve.classList.toggle('empty', p1.reserveEnergy <= 0);
-    updateStatusPill(ui.p1Status, p1);
-    ui.p1Stamina.style.width = `${(p1.stamina / p1.maxStamina) * 100}%`;
-    ui.p1State.textContent = p1.currentMove ? p1.currentMove.name : p1.state;
-
-    ui.p2Hp.style.width = `${p2Pct}%`;
-    ui.p2HpDrain.style.width = `${p2Pct}%`;
-    ui.p2HpText.textContent = `${Math.ceil(p2.hp)} / ${p2.maxHp} HP`;
-    ui.p2Energy.style.width = `${(p2.energy / p2.maxEnergy) * 100}%`;
-    ui.p2Energy.classList.toggle('ready', p2.charDef.capabilities.expandDomain && p2.energy >= 55 && !p2.techniqueBurnout);
-    ui.p2Energy.classList.toggle('danger', p2.energy <= 15 || p2.techniqueBurnout);
-    ui.p2EnergyText.textContent = p2.techniqueBurnout
-      ? 'QUEIMADA!'
-      : (p2.energy <= 15 ? `PERIGO ${Math.ceil(p2.energy)}` : (domains.hasActiveDomain(p2) ? `DOM ${Math.floor(p2.energy)}` : `CE ${Math.floor(p2.energy)}`));
-    const p2Disc = p2.kokusenHits > 0 ? ` · -${Math.round((1 - p2.getEnergyCostMultiplier()) * 100)}%CE` : '';
-    ui.p2Reserve.textContent = `RES ${Math.floor(p2.reserveEnergy)} · BF ${p2Bf}%${p2Disc}`;
-    ui.p2Reserve.classList.toggle('empty', p2.reserveEnergy <= 0);
-    updateStatusPill(ui.p2Status, p2);
-    ui.p2Stamina.style.width = `${(p2.stamina / p2.maxStamina) * 100}%`;
-    ui.p2State.textContent = p2.currentMove ? p2.currentMove.name : p2.state;
+    syncFighterHud(p1, p2, {
+      hp: ui.p1Hp, hpDrain: ui.p1HpDrain, hpText: ui.p1HpText,
+      energy: ui.p1Energy, energyText: ui.p1EnergyText,
+      reserve: ui.p1Reserve, status: ui.p1Status,
+      stamina: ui.p1Stamina, state: ui.p1State,
+    });
+    syncFighterHud(p2, p1, {
+      hp: ui.p2Hp, hpDrain: ui.p2HpDrain, hpText: ui.p2HpText,
+      energy: ui.p2Energy, energyText: ui.p2EnergyText,
+      reserve: ui.p2Reserve, status: ui.p2Status,
+      stamina: ui.p2Stamina, state: ui.p2State,
+    });
 
     const p1ShowCombo = p1.comboDone >= 2 && p1.comboTimer > 0;
     ui.p1Combo.classList.toggle('visible', p1ShowCombo);
@@ -1039,6 +1155,7 @@ window.StickFight = window.StickFight || {};
     obstacles.draw(ctx);
 
     summons.draw(ctx, showHitboxes);
+    entities.draw(ctx, showHitboxes);
 
     if (p1.state === 'ATTACK' && p2.state !== 'ATTACK') {
       p2.draw(ctx, showHitboxes);
