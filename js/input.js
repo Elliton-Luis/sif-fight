@@ -19,6 +19,8 @@ window.StickFight = window.StickFight || {};
       domain: ['KeyC'],
       reserve: ['KeyQ'],
       dash: ['ShiftLeft'],
+      guard: ['Space'],
+      bodyReinforce: ['KeyE'],
     },
     p2: {
       left: ['ArrowLeft'],
@@ -33,6 +35,8 @@ window.StickFight = window.StickFight || {};
       domain: ['Numpad6'],
       reserve: ['Numpad7'],
       dash: ['Numpad0'],
+      guard: ['Numpad9', 'NumpadDecimal'],
+      bodyReinforce: ['Numpad8'],
     },
   };
 
@@ -57,6 +61,8 @@ window.StickFight = window.StickFight || {};
       domain: false,
       reserve: false,
       dash: false,
+      guard: false,
+      bodyReinforce: false,
     };
   }
 
@@ -76,6 +82,8 @@ window.StickFight = window.StickFight || {};
       domain: isAnyDown(keys, map.domain),
       reserve: isAnyDown(keys, map.reserve),
       dash: isAnyDown(keys, map.dash),
+      guard: isAnyDown(keys, map.guard),
+      bodyReinforce: isAnyDown(keys, map.bodyReinforce),
     };
   }
 

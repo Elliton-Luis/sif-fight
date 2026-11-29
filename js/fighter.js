@@ -18,10 +18,8 @@ window.StickFight = window.StickFight || {};
   const DOMAIN_SHIELD_HIT_COST = 8;
   const DOMAIN_SHIELD_ULT_COST = 55;
   const SIMPLE_DOMAIN_RADIUS = 115;
-  const DOMAIN_EXPANSION_REQ = 55;     // Needs >=55 CE; low idle drain (~3 CE/s) + extra CE spent when attacking!
-  const DOMAIN_EXPANSION_COST = 15;    // Upfront burst cost
-  const DOMAIN_MELEE_EXTRA_COST = 3;   // Extra CE spent per physical attack while maintaining a Domain
-  const DOMAIN_TECH_EXTRA_COST = 4;    // Extra CE spent per technique while maintaining a Domain
+  const DOMAIN_EXPANSION_REQ = 55;     // Needs >=55 CE; high upfront creation cost, free maintenance!
+  const DOMAIN_EXPANSION_COST = 50;    // Heavy upfront burst cost to expand Domain
   const MAX_SAFE_DOMAINS = 2;
   const BURNOUT_DAMAGE = 18;
   const HEAL_ENERGY_COST = 20;
@@ -32,6 +30,9 @@ window.StickFight = window.StickFight || {};
   const PARRY_WINDOW = 4;              // 4 frames directional guard precision window
   const PARRY_COOLDOWN = 34;           // Prevents parry spam across multi-hit strings
   const REINFORCE_COST = 5;            // 5 CE for +25% physical damage
+  const BODY_REINFORCE_DRAIN = 0.08;   // ~4.8 CE/s continuous drain while Body Reinforcement is active
+  const BODY_REINFORCE_DMG_MULT = 1.35; // +35% physical damage
+  const BODY_REINFORCE_DEF_MULT = 0.65; // -35% incoming damage
   const BOOGIE_MAX_RANGE = 550;        // Half arena width
 
   class Fighter {
@@ -92,6 +93,11 @@ window.StickFight = window.StickFight || {};
 
       // Black Flash state
       this.blackFlashBonus = 0;
+      this.kokusenHits = 0;
+
+      // Body Reinforcement (pure physical CE mode) & Boogie Woogie facing lock
+      this.bodyReinforceActive = false;
+      this.facingLockFrames = 0;
 
       // Reversa & Domain edge-intent locks (prevents accidental triggers)
       this.reversaHoldFrames = 0;
@@ -136,6 +142,7 @@ window.StickFight = window.StickFight || {};
         reserve: 0,
         dash: 0,
         jump: 0,
+        bodyReinforce: 0,
       };
       this.pressAge = {
         punch: 99,
@@ -169,6 +176,7 @@ window.StickFight = window.StickFight || {};
       if (this.input.reserve && !this.prevInput.reserve) this.buffer.reserve = BUFFER_WINDOW;
       if (this.input.dash && !this.prevInput.dash) this.buffer.dash = BUFFER_WINDOW;
       if (this.input.up && !this.prevInput.up) this.buffer.jump = BUFFER_WINDOW;
+      if (this.input.bodyReinforce && !this.prevInput.bodyReinforce) this.buffer.bodyReinforce = BUFFER_WINDOW;
 
       // Reset Reversa hold tracking on release
       if (!this.input.reversa) {
@@ -189,6 +197,21 @@ window.StickFight = window.StickFight || {};
       const bf = this.charDef.blackFlash;
       const heavyBoost = heavy ? 0.05 : 0;
       return Math.min(bf.max, bf.base + this.blackFlashBonus + heavyBoost);
+    }
+
+    resetBlackFlash() {
+      this.blackFlashBonus = 0;
+      this.kokusenHits = 0;
+    }
+
+    getEnergyCostMultiplier() {
+      if (this.kokusenHits <= 0) return 1.0;
+      return Math.max(0.4, 1 - this.kokusenHits * 0.1);
+    }
+
+    scaleEnergyCost(cost) {
+      if (cost <= 0) return 0;
+      return Math.max(1, Math.round(cost * this.getEnergyCostMultiplier()));
     }
 
     getComboMultiplier() {
@@ -214,23 +237,29 @@ window.StickFight = window.StickFight || {};
     }
 
     canAutoFace() {
-      return this.grounded && (this.state === 'IDLE' || this.state === 'WALK' || this.state === 'CROUCH');
+      if (this.facingLockFrames > 0) return false;
+      return this.grounded && (this.state === 'IDLE' || this.state === 'WALK' || this.state === 'CROUCH' || this.state === 'BLOCK' || this.state === 'CROUCH_BLOCK');
     }
 
     isDomainShielding() {
       return this.simpleDomainActive && this.energy > 0 && this.state !== 'KO';
     }
 
-    isBlocking(hitLevel, sureHit = false) {
+    isBlocking(hitLevel, sureHit = false, attacker = null) {
       if (sureHit || hitLevel === 'throw') return false;
       if (!this.grounded) return false;
+
+      const usingGuardBtn = Boolean(this.input.guard);
+      const isBackAttack = attacker && ((this.facing === 1 && attacker.x < this.x - 10) || (this.facing === -1 && attacker.x > this.x + 10));
+
       if (this.state === 'BLOCK' || this.state === 'CROUCH_BLOCK') {
+        if (!usingGuardBtn && isBackAttack) return false;
         if (hitLevel === 'low' && this.state !== 'CROUCH_BLOCK') return false;
         if (hitLevel === 'overhead' && this.state !== 'BLOCK') return false;
         return true;
       }
       if (!this.canAct()) return false;
-      if (!this.isHoldingBack()) return false;
+      if (!usingGuardBtn && (!this.isHoldingBack() || isBackAttack)) return false;
 
       if (hitLevel === 'low') return this.input.down;
       if (hitLevel === 'overhead') return !this.input.down;
@@ -252,15 +281,20 @@ window.StickFight = window.StickFight || {};
     }
 
     triggerHeal(fx) {
+      if (this.bodyReinforceActive) {
+        fx.spawnText(this.x, this.y - 134, 'MODO REFORÇO: SÓ KOKUSEN!', '#f59e0b');
+        return false;
+      }
       if (!this.charDef.capabilities.reversa) return false;
       if (this.healCooldown > 0 || this.state === 'KO') return false;
       if (this.hp >= this.maxHp && !this.techniqueBurnout) return false;
-      if (this.energy < HEAL_ENERGY_COST) {
-        fx.spawnText(this.x, this.y - 134, `SEM CE (${HEAL_ENERGY_COST})`, '#4ade80');
+      const healCost = this.scaleEnergyCost(HEAL_ENERGY_COST);
+      if (this.energy < healCost) {
+        fx.spawnText(this.x, this.y - 134, `SEM CE (${healCost})`, '#4ade80');
         return false;
       }
 
-      this.energy = Math.max(0, this.energy - HEAL_ENERGY_COST);
+      this.energy = Math.max(0, this.energy - healCost);
       this.healCooldown = HEAL_COOLDOWN;
 
       if (this.energy <= 0) {
@@ -344,6 +378,10 @@ window.StickFight = window.StickFight || {};
       const isTechMove = Boolean(move.isMagic || move.isCursedMelee || move.isUtility || move.isSummonMove);
 
       if (isTechMove) {
+        if (this.bodyReinforceActive) {
+          fx.spawnText(this.x, this.y - 134, 'MODO REFORÇO: SÓ KOKUSEN!', '#f59e0b');
+          return false;
+        }
         if (this.isDomainShielding()) {
           fx.spawnText(this.x, this.y - 134, 'SEM TÉCNICA NO DOM. SIMPLES!', '#c084fc');
           return false;
@@ -358,7 +396,7 @@ window.StickFight = window.StickFight || {};
             fx.spawnText(this.x, this.y - 134, 'ULTIMATO JÁ USADO!', '#a855f7');
             return false;
           }
-          const req = this.inOwnDomain ? 40 : 60;
+          const req = this.scaleEnergyCost(this.inOwnDomain ? 40 : 60);
           if (this.energy < req) {
             fx.spawnText(this.x, this.y - 134, `PRECISA ${req} CE!`, '#a855f7');
             return false;
@@ -393,9 +431,7 @@ window.StickFight = window.StickFight || {};
           if (move.isSummonMove && domains) {
             cost = Math.round(cost * domains.getSummonCostMultiplier(this));
           }
-          if (this.inOwnDomain) {
-            cost += DOMAIN_TECH_EXTRA_COST;
-          }
+          cost = this.scaleEnergyCost(cost);
           if (this.magicCooldown > 0 || (cost > 0 && this.energy < cost)) {
             return false;
           }
@@ -410,20 +446,12 @@ window.StickFight = window.StickFight || {};
         }
       }
 
-      // Optional Cursed Reinforcement (+25% damage on physical move for 5 CE)
+      // Optional Cursed Reinforcement (+25% damage on physical move for 5 CE, reduced by Kokusen)
       let reinforced = false;
-      if (ctx.reinforced && !isTechMove && !move.isThrow && !this.techniqueBurnout && this.energy >= REINFORCE_COST) {
-        this.energy = Math.max(0, this.energy - REINFORCE_COST);
+      const reinforceCost = this.scaleEnergyCost(REINFORCE_COST);
+      if (ctx.reinforced && !isTechMove && !move.isThrow && !this.techniqueBurnout && this.energy >= reinforceCost) {
+        this.energy = Math.max(0, this.energy - reinforceCost);
         reinforced = true;
-        if (this.energy <= 0) {
-          this.triggerExhaustionKO(fx);
-          return true;
-        }
-      }
-
-      // Maintaining a Domain spends extra CE when attacking
-      if (this.inOwnDomain && !isTechMove) {
-        this.energy = Math.max(0, this.energy - DOMAIN_MELEE_EXTRA_COST);
         if (this.energy <= 0) {
           this.triggerExhaustionKO(fx);
           return true;
@@ -505,6 +533,7 @@ window.StickFight = window.StickFight || {};
       this.pressAge.technique = Math.min(99, this.pressAge.technique + 1);
 
       if (this.invulnFrames > 0) this.invulnFrames--;
+      if (this.facingLockFrames > 0) this.facingLockFrames--;
       if (this.magicCooldown > 0) this.magicCooldown--;
       if (this.healCooldown > 0) this.healCooldown--;
       if (this.soulDebuffFrames > 0) this.soulDebuffFrames--;
@@ -557,10 +586,29 @@ window.StickFight = window.StickFight || {};
       // - If Simple Domain is ON, pressing Domain toggles it OFF.
       // - Forward + Domain = Expand Domain.
       // - Neutral Domain press = Toggle Simple Domain ON.
+      if (allowControl && this.buffer.bodyReinforce > 0 && this.state !== 'KO') {
+        this.buffer.bodyReinforce = 0;
+        if (this.bodyReinforceActive) {
+          this.bodyReinforceActive = false;
+          fx.spawnText(this.x, this.y - 134, 'REFORÇO OFF', '#94a3b8');
+        } else if (this.energy > 6 && !hasActiveDomain) {
+          this.bodyReinforceActive = true;
+          this.simpleDomainActive = false;
+          fx.spawnText(this.x, this.y - 134, 'REFORÇO CORPORAL ON!', '#f59e0b');
+        } else if (hasActiveDomain) {
+          fx.spawnText(this.x, this.y - 134, 'ENCERRE O DOMÍNIO ANTES!', '#f59e0b');
+        } else {
+          fx.spawnText(this.x, this.y - 134, 'SEM ENERGIA!', '#f43f5e');
+        }
+      }
+
       if (allowControl && this.buffer.domain > 0) {
         if (hasActiveDomain && (!isClashing || this.isHoldingForward() || this.input.down)) {
           this.buffer.domain = 0;
           domains.deactivate(this, fx);
+        } else if (this.bodyReinforceActive) {
+          this.buffer.domain = 0;
+          fx.spawnText(this.x, this.y - 134, 'MODO REFORÇO: SÓ KOKUSEN!', '#f59e0b');
         } else if (this.simpleDomainActive) {
           this.buffer.domain = 0;
           this.simpleDomainActive = false;
@@ -583,20 +631,30 @@ window.StickFight = window.StickFight || {};
         }
       }
 
-      // Auto-disable Simple Domain on KO / Knockdown / Burnout / round freeze
+      // Auto-disable Simple Domain / Body Reinforcement on KO / Knockdown / Burnout / round freeze
       if (!allowControl || this.techniqueBurnout || this.state === 'KO' || this.state === 'KNOCKDOWN' || this.energy <= 0) {
         this.simpleDomainActive = false;
       }
+      if (!allowControl || this.state === 'KO') {
+        this.bodyReinforceActive = false;
+      }
 
-      if (this.simpleDomainActive) {
-        this.energy = Math.max(0, this.energy - DOMAIN_SHIELD_DRAIN);
+      if (this.bodyReinforceActive) {
+        this.energy = Math.max(0, this.energy - BODY_REINFORCE_DRAIN * this.getEnergyCostMultiplier());
+        if (this.energy <= 1) {
+          this.bodyReinforceActive = false;
+          fx.spawnText(this.x, this.y - 134, 'REFORÇO ENCERRADO', '#94a3b8');
+        }
+      } else if (this.simpleDomainActive) {
+        this.energy = Math.max(0, this.energy - DOMAIN_SHIELD_DRAIN * this.getEnergyCostMultiplier());
         if (this.energy <= 0) {
           this.simpleDomainActive = false;
           this.triggerExhaustionKO(fx);
         }
-      } else if (allowControl && this.state !== 'KO' && !hasActiveDomain) {
-        // Passive CE regeneration only when NOT maintaining a Domain Expansion (which drains CE!)
-        this.energy = Math.min(this.maxEnergy, this.energy + ENERGY_SURVIVAL_REGEN);
+      } else if (allowControl && this.state !== 'KO') {
+        // Recover CE naturally; boosted recovery inside your own active Domain!
+        const regen = (hasActiveDomain && this.inOwnDomain) ? ENERGY_DOMAIN_REGEN : ENERGY_SURVIVAL_REGEN;
+        this.energy = Math.min(this.maxEnergy, this.energy + regen);
       }
 
       // Black Flash concentration growth while untouched
@@ -644,7 +702,7 @@ window.StickFight = window.StickFight || {};
           if (this.knockdownFrames <= 0 && this.grounded) {
             this.state = 'IDLE';
             this.stateFrame = 0;
-            this.invulnFrames = 14;
+            this.invulnFrames = 22;
             this.comboTaken = 0;
           }
           break;
@@ -670,8 +728,16 @@ window.StickFight = window.StickFight || {};
           this.blockstunFrames--;
           this.vx *= 0.82;
           if (this.blockstunFrames <= 0) {
-            this.state = this.input.down ? 'CROUCH' : 'IDLE';
-            this.stateFrame = 0;
+            if (allowControl && this.input.guard) {
+              this.state = this.input.down ? 'CROUCH_BLOCK' : 'BLOCK';
+              if (this.tryBufferedAttack(fx, moveCtx)) break;
+              if (this.buffer.dash > 0 && this.startDash(fx)) {
+                this.buffer.dash = 0;
+              }
+            } else {
+              this.state = this.input.down ? 'CROUCH' : 'IDLE';
+              this.stateFrame = 0;
+            }
           }
           break;
 
@@ -732,7 +798,7 @@ window.StickFight = window.StickFight || {};
             this.vx *= 0.5;
           } else if (this.state === 'ATTACK' && this.currentMove && this.currentMove.air) {
             if (!this.moveHasHit && !this.moveWasBlocked) {
-              this.blackFlashBonus = 0;
+              this.resetBlackFlash();
             }
             this.currentMove = null;
             this.moveName = null;
@@ -759,6 +825,10 @@ window.StickFight = window.StickFight || {};
     }
 
     tryRequestDomainExpansion(fx) {
+      if (this.bodyReinforceActive) {
+        fx.spawnText(this.x, this.y - 134, 'MODO REFORÇO: SEM DOMÍNIO!', '#f59e0b');
+        return false;
+      }
       if (!this.charDef.capabilities.expandDomain) return false;
       if (this.techniqueBurnout) {
         fx.spawnText(this.x, this.y - 134, 'TÉCNICA QUEIMADA!', '#ef4444');
@@ -768,11 +838,13 @@ window.StickFight = window.StickFight || {};
         this.triggerDomainBurnout(fx);
         return false;
       }
-      if (this.energy < DOMAIN_EXPANSION_REQ) {
-        fx.spawnText(this.x, this.y - 134, `SEM ENERGIA (${DOMAIN_EXPANSION_REQ})`, '#a855f7');
+      const req = this.scaleEnergyCost(DOMAIN_EXPANSION_REQ);
+      if (this.energy < req) {
+        fx.spawnText(this.x, this.y - 134, `SEM ENERGIA (${req})`, '#a855f7');
         return false;
       }
-      this.energy = Math.max(0, this.energy - DOMAIN_EXPANSION_COST);
+      const cost = this.scaleEnergyCost(DOMAIN_EXPANSION_COST);
+      this.energy = Math.max(0, this.energy - cost);
       this.domainsUsed++;
       this.wantsDomainExpansion = true;
       return true;
@@ -795,7 +867,10 @@ window.StickFight = window.StickFight || {};
         const fwdSpd = this.charDef.stats.walkFwd * speedMult;
         const backSpd = this.charDef.stats.walkBack * speedMult;
 
-        if (this.input.down) {
+        if (this.input.guard) {
+          this.state = this.input.down ? 'CROUCH_BLOCK' : 'BLOCK';
+          this.vx *= 0.65;
+        } else if (this.input.down) {
           this.state = 'CROUCH';
           this.vx *= 0.65;
         } else if (this.isHoldingForward()) {
@@ -942,9 +1017,9 @@ window.StickFight = window.StickFight || {};
         opponent.y = tmpY;
         opponent.grounded = tmpGrounded;
 
-        // Update auto-facing & enable swapped-into-own-projectile interaction!
+        // Update Todo's facing, but lock opponent's facing so Boogie Woogie truly disorients them!
         this.facing = opponent.x >= this.x ? 1 : -1;
-        if (opponent.canAutoFace()) opponent.facing = this.x >= opponent.x ? 1 : -1;
+        opponent.facingLockFrames = 40;
         if (projectiles) projectiles.enableFriendlyFire();
         fx.spawnText(this.x, this.y - 138, 'BOOGIE WOOGIE!', '#c4b5fd');
         return;
@@ -959,12 +1034,19 @@ window.StickFight = window.StickFight || {};
 
         const oldX = this.x;
         const oldY = this.y - 64;
+        const prevSide = opponent ? Math.sign(this.x - opponent.x) : 0;
         this.x = Math.max(this.stageLeft, Math.min(this.stageRight, stone.x));
         this.y = Math.min(this.groundY, stone.y + 10);
         this.grounded = this.y >= this.groundY - 2;
         stone.x = oldX;
         stone.y = oldY;
-        if (opponent) this.facing = opponent.x >= this.x ? 1 : -1;
+        if (opponent) {
+          this.facing = opponent.x >= this.x ? 1 : -1;
+          const newSide = Math.sign(this.x - opponent.x);
+          if (newSide !== 0 && newSide !== prevSide) {
+            opponent.facingLockFrames = 36;
+          }
+        }
         fx.spawnText(this.x, this.y - 138, 'TROCA!', '#c4b5fd');
       }
     }
@@ -1053,7 +1135,7 @@ window.StickFight = window.StickFight || {};
       const totalFrames = this.getMoveTotalFrames(m);
       if (this.stateFrame >= totalFrames) {
         if (!m.isMagic && !m.isUtility && !m.isSummonMove && !this.moveHasHit && !this.moveWasBlocked) {
-          this.blackFlashBonus = 0;
+          this.resetBlackFlash();
         }
         this.currentMove = null;
         this.moveName = null;
@@ -1149,7 +1231,8 @@ window.StickFight = window.StickFight || {};
           (Boolean(hitData.isMagic) && !attackerInside);
 
         if (blocksThisHit) {
-          const drain = hitData.isUltimate ? DOMAIN_SHIELD_ULT_COST : DOMAIN_SHIELD_HIT_COST;
+          const baseDrain = hitData.isUltimate ? DOMAIN_SHIELD_ULT_COST : DOMAIN_SHIELD_HIT_COST;
+          const drain = this.scaleEnergyCost(baseDrain);
           this.energy = Math.max(0, this.energy - drain);
           SF.Sound.block();
           fx.spawnBlockSpark(hitX, hitY, attacker.facing);
@@ -1157,7 +1240,7 @@ window.StickFight = window.StickFight || {};
           if (this.energy <= 0) {
             this.triggerExhaustionKO(fx);
           } else if (hitData.isUltimate) {
-            fx.spawnText(this.x, this.y - 138, 'DOMÍNIO RESISTIU! (-55 CE)', '#c084fc');
+            fx.spawnText(this.x, this.y - 138, `DOMÍNIO RESISTIU! (-${drain} CE)`, '#c084fc');
           } else {
             fx.spawnText(this.x, this.y - 134, 'DOMÍNIO SIMPLES!', '#c084fc');
           }
@@ -1165,8 +1248,8 @@ window.StickFight = window.StickFight || {};
         }
       }
 
-      // 2. Directional Block + Precision Parry (Section 10.2)
-      const blocked = this.isBlocking(hitData.hitLevel, sureHit);
+      // 2. Guard Button / Directional Block + Precision Parry (Section 10.2)
+      const blocked = this.isBlocking(hitData.hitLevel, sureHit, attacker);
       if (blocked) {
         const isParry =
           this.parryWindowFrames > 0 &&
@@ -1186,12 +1269,21 @@ window.StickFight = window.StickFight || {};
           return { blocked: true, parried: true, damageDealt: 0, hitstop: 7, shake: 4 };
         }
 
-        const chip = Math.max(1, Math.round(hitData.damage * 0.15));
+        let chip = Math.max(1, Math.round(hitData.damage * 0.15));
+        if (this.bodyReinforceActive) chip = Math.max(1, Math.round(chip * BODY_REINFORCE_DEF_MULT));
         this.hp = Math.max(1, this.hp - chip);
         this.state = this.input.down ? 'CROUCH_BLOCK' : 'BLOCK';
         this.stateFrame = 0;
         this.blockstunFrames = hitData.blockstun;
-        this.vx = attacker.facing * (hitData.knockbackX * 0.65);
+
+        // Corner pushback: if defender is against the wall, push the attacker back to prevent infinite corner glue!
+        const atCorner = this.x <= this.stageLeft + 26 || this.x >= this.stageRight - 26;
+        if (atCorner && attacker) {
+          attacker.vx = -attacker.facing * Math.max(4.5, hitData.knockbackX * 0.85);
+          this.vx = 0;
+        } else {
+          this.vx = attacker.facing * (hitData.knockbackX * 0.65);
+        }
 
         SF.Sound.block();
         fx.spawnBlockSpark(hitX, hitY, attacker.facing);
@@ -1200,7 +1292,7 @@ window.StickFight = window.StickFight || {};
       }
 
       // 3. Clean Hit!
-      this.blackFlashBonus = 0;
+      this.resetBlackFlash();
       const isCounter = !hitData.isThrow && this.state === 'ATTACK' && this.currentMove && this.stateFrame < this.currentMove.startup;
 
       this.comboTaken++;
@@ -1216,6 +1308,7 @@ window.StickFight = window.StickFight || {};
         const chance = attacker.getBlackFlashChance(Boolean(hitData.heavy));
         if (Math.random() < chance) {
           isKokusen = true;
+          attacker.kokusenHits++;
         }
         const bf = attacker.charDef.blackFlash;
         attacker.blackFlashBonus = Math.min(bf.max - bf.base, attacker.blackFlashBonus + bf.hitBonus);
@@ -1225,6 +1318,7 @@ window.StickFight = window.StickFight || {};
       if (isPhysical) {
         baseDmg *= attacker.charDef.stats.meleeMult;
         if (reinforced) baseDmg *= 1.25;
+        if (attacker.bodyReinforceActive) baseDmg *= BODY_REINFORCE_DMG_MULT;
       }
 
       // Techniques are +30% stronger while attacker's Domain Expansion is active!
@@ -1242,6 +1336,7 @@ window.StickFight = window.StickFight || {};
       let dmg = baseDmg * comboMult;
       if (isCounter) dmg *= 1.15;
       if (isKokusen) dmg *= 2.5;
+      if (this.bodyReinforceActive) dmg *= BODY_REINFORCE_DEF_MULT;
       dmg = Math.round(dmg);
 
       this.hp = Math.max(0, this.hp - dmg);
@@ -1452,6 +1547,27 @@ window.StickFight = window.StickFight || {};
       if (this.state === 'ATTACK' && this.currentMove && this.currentMove.isUltimate && this.stateFrame < this.currentMove.startup) {
         this.drawChargingUltimate(ctx);
       }
+      if (this.bodyReinforceActive) {
+        ctx.save();
+        const cx = this.x;
+        const cy = this.y - 62;
+        const pulse = 36 + Math.sin(this.idleTime * 0.25) * 4;
+        const grad = ctx.createRadialGradient(cx, cy, 8, cx, cy, pulse + 16);
+        grad.addColorStop(0, 'rgba(245, 158, 11, 0.08)');
+        grad.addColorStop(0.7, 'rgba(245, 158, 11, 0.28)');
+        grad.addColorStop(1, 'rgba(245, 158, 11, 0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, pulse, pulse * 1.45, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(251, 191, 36, 0.65)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, pulse * 0.88, pulse * 1.32, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
       if (this.isDomainShielding()) {
         this.drawDomainShield(ctx);
       }

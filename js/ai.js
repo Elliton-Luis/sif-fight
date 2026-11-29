@@ -20,12 +20,21 @@ window.StickFight = window.StickFight || {};
       const out = SF.Input.createEmptyInput();
       if (mode === 'training') return out;
 
+      // Disoriented by Boogie Woogie: AI cannot auto-turn or instant-block!
+      if (me.facingLockFrames > 0) return out;
+
       const caps = me.charDef.capabilities;
       const style = me.charDef.aiStyle || 'rushdown';
       const dx = foe.x - me.x;
       const dist = Math.abs(dx);
       const fwdKey = dx >= 0 ? 'right' : 'left';
       const backKey = dx >= 0 ? 'left' : 'right';
+
+      // Respect wakeup / knockdown so the bot doesn't glue the player in the corner forever
+      if (foe.state === 'KNOCKDOWN' || foe.invulnFrames > 8) {
+        if (dist < 135) out[backKey] = true;
+        return out;
+      }
 
       // Continue holding Reversa until heal triggers (respects 8-frame hold rule!)
       if (this.healHoldCounter > 0) {

@@ -120,22 +120,34 @@
         <div class="char-select-panel">
           <div class="cs-header">
             <h2>SELEÇÃO DE PERSONAGENS</h2>
-            <p class="cs-sub">Escolha qualquer lutador para P1 e P2/CPU (confrontos espelhados suportados)</p>
+            <p class="cs-sub">Escolha os lutadores antes de iniciar — visualize a postura de combate, efeitos e status</p>
           </div>
           <div class="cs-columns">
             <div class="cs-col">
               <div class="cs-col-title p1-color">JOGADOR 1</div>
               <div class="cs-grid" id="cs-p1-grid"></div>
+              <div class="cs-showcase">
+                <div class="cs-preview-box">
+                  <canvas class="cs-preview-canvas" id="cs-p1-preview" width="186" height="206"></canvas>
+                </div>
+                <div class="cs-stats-panel" id="cs-p1-stats"></div>
+              </div>
               <div class="cs-details" id="cs-p1-details"></div>
             </div>
             <div class="cs-col">
               <div class="cs-col-title p2-color" id="cs-p2-title">CPU / JOGADOR 2</div>
               <div class="cs-grid" id="cs-p2-grid"></div>
+              <div class="cs-showcase">
+                <div class="cs-preview-box">
+                  <canvas class="cs-preview-canvas" id="cs-p2-preview" width="186" height="206"></canvas>
+                </div>
+                <div class="cs-stats-panel" id="cs-p2-stats"></div>
+              </div>
               <div class="cs-details" id="cs-p2-details"></div>
             </div>
           </div>
           <div class="cs-footer">
-            <button class="btn btn-accent btn-lg" id="btn-start-fight">LUTAR!</button>
+            <button class="btn btn-accent btn-lg" id="btn-start-fight">LUTAR! [Enter]</button>
           </div>
         </div>
       </div>
@@ -151,13 +163,13 @@
         <span class="ctrl-item"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Mover / Parry</span>
         <span class="ctrl-item"><kbd>F</kbd> Soco · <kbd>G</kbd> Chute · <kbd>F</kbd>+<kbd>G</kbd> Agarrão · <kbd>H</kbd> Especial</span>
         <span class="ctrl-item"><kbd>R</kbd> Técnica · <kbd>X</kbd> Reversa (segurar: Cura / +<kbd>R</kbd>: Reversão)</span>
-        <span class="ctrl-item"><kbd>C</kbd> Dom. Simples (On/Off) · <kbd>Frente</kbd>+<kbd>C</kbd> Expansão · <kbd>Q</kbd> Reserva · <kbd>Shift</kbd> Dash</span>
+        <span class="ctrl-item"><kbd>C</kbd> Dom. Simples · <kbd>→</kbd>+<kbd>C</kbd> Expansão · <kbd>Q</kbd> Reserva · <kbd>Shift</kbd> Dash · <kbd>Espaço</kbd> Defesa · <kbd>E</kbd> Reforço</span>
       </div>
       <div class="ctrl-group" id="p2-controls">
         <span class="ctrl-title p2-color">P2 (SETAS + NUMPAD)</span>
         <span class="ctrl-item"><kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd> Mover</span>
         <span class="ctrl-item"><kbd>1</kbd> Soco · <kbd>2</kbd> Chute · <kbd>1</kbd>+<kbd>2</kbd> Agarrão · <kbd>3</kbd> Especial</span>
-        <span class="ctrl-item"><kbd>4</kbd> Técnica · <kbd>5</kbd> Reversa · <kbd>6</kbd> Domínio · <kbd>7</kbd> Reserva · <kbd>0</kbd> Dash</span>
+        <span class="ctrl-item"><kbd>4</kbd> Técnica · <kbd>5</kbd> Reversa · <kbd>6</kbd> Domínio · <kbd>7</kbd> Reserva · <kbd>0</kbd> Dash · <kbd>9</kbd> Defesa · <kbd>8</kbd> Reforço</span>
       </div>
     </footer>
   </div>

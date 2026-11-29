@@ -229,7 +229,7 @@ window.StickFight = window.StickFight || {};
       });
     }
 
-    update(p1, p2, fx, stageWidth, obstacles = null) {
+    update(p1, p2, fx, stageWidth, obstacles = null, domains = null) {
       const results = { hitstop: 0, shake: 0 };
 
       for (let i = this.list.length - 1; i >= 0; i--) {
@@ -418,6 +418,14 @@ window.StickFight = window.StickFight || {};
           }
         }
 
+        // Outside projectiles can hit & break a closed domain barrier!
+        if (pr.alive && domains && domains.tryHitClosedBarrier(pr.owner, pBox, pr, fx)) {
+          fx.spawnMagicExplosion(pr.x, pr.y, pr.colorMain, pr.colorCore);
+          if (!pr.piercesLower) {
+            pr.alive = false;
+          }
+        }
+
         // Centralized projectile-vs-projectile priority collision (processed once per pair per frame)
         if (pr.alive) {
           for (let j = i - 1; j >= 0; j--) {
@@ -468,7 +476,7 @@ window.StickFight = window.StickFight || {};
 
         if (!pr.alive || pr.life >= pr.maxLife || pr.x < -60 || pr.x > stageWidth + 60) {
           if (pr.alive) {
-            pr.owner.blackFlashBonus = 0;
+            pr.owner.resetBlackFlash();
           }
           this.list.splice(i, 1);
         }

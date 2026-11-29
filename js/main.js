@@ -53,6 +53,10 @@ window.StickFight = window.StickFight || {};
     charOverlay: document.getElementById('char-select-overlay'),
     csP1Grid: document.getElementById('cs-p1-grid'),
     csP2Grid: document.getElementById('cs-p2-grid'),
+    csP1Preview: document.getElementById('cs-p1-preview'),
+    csP2Preview: document.getElementById('cs-p2-preview'),
+    csP1Stats: document.getElementById('cs-p1-stats'),
+    csP2Stats: document.getElementById('cs-p2-stats'),
     csP1Details: document.getElementById('cs-p1-details'),
     csP2Details: document.getElementById('cs-p2-details'),
     csP2Title: document.getElementById('cs-p2-title'),
@@ -126,6 +130,11 @@ window.StickFight = window.StickFight || {};
       startMatch();
       return;
     }
+    if (e.code === 'Enter' && charSelectOpen) {
+      e.preventDefault();
+      ui.btnStartFight.click();
+      return;
+    }
 
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
       e.preventDefault();
@@ -167,27 +176,290 @@ window.StickFight = window.StickFight || {};
       mode = btn.dataset.mode;
       ui.modeButtons.forEach((b) => b.classList.toggle('active', b === btn));
       updateFighterNameLabels();
-      startMatch();
+      if (charSelectOpen) {
+        refreshCharSelect();
+      } else {
+        startMatch();
+      }
     });
   });
 
   // ===== Character Select UI =====
+  function renderCharStats(container, charId, isAlt = false) {
+    const c = SF.Characters.getCharacter(charId);
+    const accent = isAlt ? c.altAccent : c.accent;
+    const pct = (val, max) => Math.max(8, Math.min(100, Math.round((val / max) * 100)));
+
+    const speedPct = pct(c.stats.walkFwd, 6.2);
+    const powerPct = pct(c.stats.meleeMult, 1.15);
+    const staminaPct = pct(c.stats.staminaRegen, 0.68);
+    const bfPct = pct(c.blackFlash.max, 0.8);
+
+    const domainText = c.domain
+      ? `<span>Domínio: <strong>${c.domain.name}</strong></span><span>${c.domain.incomplete ? 'Incompleto' : 'Completo'} · Int ${c.domain.integrity}</span>`
+      : `<span>Domínio: Sem Expansão</span><span>—</span>`;
+
+    container.innerHTML = `
+      <div class="cs-char-head">
+        <span class="cs-char-name" style="color:${accent}">${c.name}</span>
+        <span class="cs-char-title" style="color:${accent}">${c.title}</span>
+      </div>
+      <div class="cs-passive"><strong>Passiva (${c.passiveName}):</strong> ${c.passiveDesc}</div>
+      <div class="cs-stat-list">
+        <div class="cs-stat-row">
+          <span class="cs-stat-label">Velocidade</span>
+          <div class="cs-stat-track"><div class="cs-stat-fill" style="width:${speedPct}%;background:${accent}"></div></div>
+          <span class="cs-stat-val">${c.stats.walkFwd.toFixed(1)} / ${c.stats.walkBack.toFixed(1)}</span>
+        </div>
+        <div class="cs-stat-row">
+          <span class="cs-stat-label">Força Física</span>
+          <div class="cs-stat-track"><div class="cs-stat-fill" style="width:${powerPct}%;background:${accent}"></div></div>
+          <span class="cs-stat-val">${Math.round(c.stats.meleeMult * 100)}%</span>
+        </div>
+        <div class="cs-stat-row">
+          <span class="cs-stat-label">Vigor</span>
+          <div class="cs-stat-track"><div class="cs-stat-fill" style="width:${staminaPct}%;background:${accent}"></div></div>
+          <span class="cs-stat-val">${c.stats.staminaRegen.toFixed(2)}/f</span>
+        </div>
+        <div class="cs-stat-row">
+          <span class="cs-stat-label">Black Flash</span>
+          <div class="cs-stat-track"><div class="cs-stat-fill" style="width:${bfPct}%;background:${accent}"></div></div>
+          <span class="cs-stat-val">${Math.round(c.blackFlash.base * 100)}%→${Math.round(c.blackFlash.max * 100)}%</span>
+        </div>
+      </div>
+      <div class="cs-domain-pill${c.domain ? '' : ' none'}">${domainText}</div>
+    `;
+  }
+
   function renderCharDetails(container, charId) {
     const c = SF.Characters.getCharacter(charId);
     const caps = c.capabilities;
     const capTag = (label, on) => `<span class="cs-cap${on ? '' : ' off'}">${label}</span>`;
     const cmds = c.commandSummary.map((line) => `<li>• ${line}</li>`).join('');
     container.innerHTML = `
-      <div><strong>${c.name}</strong> — <span style="color:${c.accent}">${c.title}</span></div>
-      <div style="color:#94a3b8;font-size:0.71rem;margin-top:2px;">Passiva (${c.passiveName}): ${c.passiveDesc}</div>
       <div class="cs-caps">
-        ${capTag('Reversa', caps.reversa)}
+        ${capTag('Reversa (RCT)', caps.reversa)}
         ${capTag('Dom. Simples', caps.simpleDomain)}
         ${capTag(c.domain && c.domain.incomplete ? 'Exp. Incompleta' : 'Expansão', caps.expandDomain)}
         ${capTag('Ultimato', caps.ultimate)}
       </div>
       <ul class="cs-cmds">${cmds}</ul>
     `;
+  }
+
+  function getPreviewPose(charId, t) {
+    const L = SF.Poses.LIBRARY;
+    const wave = 0.5 + 0.5 * Math.sin(t * 2.6);
+    if (charId === 'gogo') {
+      return SF.Poses.lerpPose(L.idle, L.castPose, 0.52 + 0.14 * wave);
+    }
+    if (charId === 'subuxa') {
+      return SF.Poses.lerpPose(L.idle, L.hookWindup, 0.62 + 0.16 * wave);
+    }
+    if (charId === 'itadori') {
+      return SF.Poses.lerpPose(L.jabWindup, L.uppercutWindup, 0.25 + 0.22 * wave);
+    }
+    if (charId === 'todo') {
+      return SF.Poses.lerpPose(L.idle, L.domainSign, 0.58 + 0.16 * wave);
+    }
+    // megumi
+    return SF.Poses.lerpPose(L.crouch, L.castPose, 0.42 + 0.14 * wave);
+  }
+
+  function drawCharPreview(canvasEl, charId, facing, isAlt, nowMs) {
+    if (!canvasEl) return;
+    const pctx = canvasEl.getContext('2d');
+    const w = canvasEl.width;
+    const h = canvasEl.height;
+    const t = nowMs * 0.001;
+    const c = SF.Characters.getCharacter(charId);
+    const bodyColor = isAlt ? c.altColor : c.color;
+    const accent = isAlt ? c.altAccent : c.accent;
+
+    pctx.clearRect(0, 0, w, h);
+
+    // Subtle radial energy backdrop
+    const bgGrad = pctx.createRadialGradient(w * 0.5, h * 0.56, 8, w * 0.5, h * 0.56, 95);
+    bgGrad.addColorStop(0, `${accent}33`);
+    bgGrad.addColorStop(0.6, `${accent}0f`);
+    bgGrad.addColorStop(1, 'rgba(11, 14, 23, 0)');
+    pctx.fillStyle = bgGrad;
+    pctx.fillRect(0, 0, w, h);
+
+    const baseX = w * 0.5;
+    const baseY = 168;
+
+    // Ground energy pedestal
+    pctx.save();
+    pctx.fillStyle = `${accent}29`;
+    pctx.beginPath();
+    pctx.ellipse(baseX, baseY + 3, 52, 10, 0, 0, Math.PI * 2);
+    pctx.fill();
+    pctx.strokeStyle = `${accent}88`;
+    pctx.lineWidth = 1.5;
+    pctx.beginPath();
+    pctx.ellipse(baseX, baseY + 3, 40 + Math.sin(t * 3) * 3, 7, 0, 0, Math.PI * 2);
+    pctx.stroke();
+    pctx.restore();
+
+    const pose = getPreviewPose(charId, t);
+    const joints = SF.Poses.computeJoints(pose, baseX, baseY, facing);
+
+    // Background character-specific aura/effects (behind skeleton)
+    pctx.save();
+    if (charId === 'gogo') {
+      // Infinity barrier concentric rings
+      for (let i = 0; i < 2; i++) {
+        const pulse = ((t * 0.7 + i * 0.5) % 1);
+        pctx.strokeStyle = accent;
+        pctx.globalAlpha = (1 - pulse) * 0.45;
+        pctx.lineWidth = 1.8;
+        pctx.beginPath();
+        pctx.arc(joints.shoulder.x, joints.shoulder.y + 8, 28 + pulse * 44, 0, Math.PI * 2);
+        pctx.stroke();
+      }
+    } else if (charId === 'megumi') {
+      // Ten Shadows dark pool + rising tendrils
+      pctx.fillStyle = 'rgba(5, 10, 15, 0.85)';
+      pctx.beginPath();
+      pctx.ellipse(baseX, baseY + 3, 58, 12, 0, 0, Math.PI * 2);
+      pctx.fill();
+      pctx.strokeStyle = accent;
+      pctx.lineWidth = 2.2;
+      for (let i = -2; i <= 2; i++) {
+        const ox = baseX + i * 18;
+        const rise = 24 + ((t * 28 + Math.abs(i) * 19) % 45);
+        pctx.globalAlpha = 0.65 - rise / 80;
+        pctx.beginPath();
+        pctx.moveTo(ox, baseY);
+        pctx.quadraticCurveTo(ox + Math.sin(t * 4 + i) * 10, baseY - rise * 0.5, ox - Math.cos(t * 3 + i) * 7, baseY - rise);
+        pctx.stroke();
+      }
+    } else if (charId === 'todo') {
+      // Boogie Woogie spatial swap rings
+      for (let i = 0; i < 2; i++) {
+        const pulse = ((t * 0.9 + i * 0.5) % 1);
+        pctx.strokeStyle = i === 0 ? accent : '#34d399';
+        pctx.globalAlpha = (1 - pulse) * 0.55;
+        pctx.lineWidth = 2;
+        pctx.beginPath();
+        pctx.ellipse(joints.fHand.x, joints.fHand.y, 12 + pulse * 42, 6 + pulse * 20, 0.25 * facing, 0, Math.PI * 2);
+        pctx.stroke();
+      }
+    } else if (charId === 'subuxa') {
+      // Malevolent slash arcs
+      for (let i = 0; i < 3; i++) {
+        const phase = (t * 1.4 + i * 0.33) % 1;
+        pctx.globalAlpha = Math.sin(phase * Math.PI) * 0.7;
+        pctx.strokeStyle = i % 2 === 0 ? accent : '#09090b';
+        pctx.lineWidth = i % 2 === 0 ? 2.5 : 4;
+        const ang = -0.6 + i * 0.55;
+        pctx.beginPath();
+        pctx.arc(joints.shoulder.x, joints.shoulder.y + 6, 44 + i * 9, ang, ang + 1.1);
+        pctx.stroke();
+      }
+    } else if (charId === 'itadori') {
+      // Divergent kinetic aura
+      pctx.strokeStyle = accent;
+      pctx.globalAlpha = 0.3 + 0.2 * Math.sin(t * 5);
+      pctx.lineWidth = 2;
+      pctx.beginPath();
+      pctx.arc(joints.fHand.x, joints.fHand.y, 14 + Math.sin(t * 6) * 4, 0, Math.PI * 2);
+      pctx.stroke();
+    }
+    pctx.restore();
+
+    // Flowing headband / energy ribbon trail
+    const trail = [];
+    for (let i = 0; i < 5; i++) {
+      trail.push({
+        x: joints.head.x - facing * (6 + i * 7),
+        y: joints.head.y - 2 + Math.sin(t * 7 - i * 0.9) * (2 + i * 0.8),
+      });
+    }
+
+    // Draw articulated stickman in fighting stance
+    SF.Poses.drawSkeleton(pctx, joints, bodyColor, 6.2, false, accent, trail, charId, facing);
+
+    // Foreground character-specific effects (in front of skeleton)
+    pctx.save();
+    if (charId === 'gogo') {
+      // Orbiting Blue & Red cursed orbs
+      const orbitA = t * 2.8;
+      const blueX = joints.fHand.x + Math.cos(orbitA) * 14;
+      const blueY = joints.fHand.y + Math.sin(orbitA) * 8;
+      const redX = joints.bHand.x + Math.cos(orbitA + Math.PI) * 13;
+      const redY = joints.bHand.y + Math.sin(orbitA + Math.PI) * 8;
+
+      for (const orb of [{ x: blueX, y: blueY, col: '#38bdf8' }, { x: redX, y: redY, col: '#ef4444' }]) {
+        const g = pctx.createRadialGradient(orb.x, orb.y, 1, orb.x, orb.y, 13);
+        g.addColorStop(0, '#ffffff');
+        g.addColorStop(0.35, orb.col);
+        g.addColorStop(1, 'rgba(0,0,0,0)');
+        pctx.fillStyle = g;
+        pctx.beginPath();
+        pctx.arc(orb.x, orb.y, 13, 0, Math.PI * 2);
+        pctx.fill();
+      }
+    } else if (charId === 'itadori') {
+      // Crackling Black Flash red/black lightning sparks on front fist
+      for (let i = 0; i < 4; i++) {
+        const a = t * 8 + i * 1.57;
+        const r1 = 8;
+        const r2 = 22 + (i % 2) * 8;
+        pctx.strokeStyle = i % 2 === 0 ? '#ef4444' : '#09090b';
+        pctx.lineWidth = i % 2 === 0 ? 2 : 3;
+        pctx.beginPath();
+        pctx.moveTo(joints.fHand.x + Math.cos(a) * r1, joints.fHand.y + Math.sin(a) * r1);
+        pctx.lineTo(joints.fHand.x + Math.cos(a + 0.3) * (r1 + 8), joints.fHand.y + Math.sin(a + 0.3) * (r1 + 8));
+        pctx.lineTo(joints.fHand.x + Math.cos(a - 0.1) * r2, joints.fHand.y + Math.sin(a - 0.1) * r2);
+        pctx.stroke();
+      }
+    } else if (charId === 'subuxa') {
+      // Rising crimson embers
+      for (let i = 0; i < 6; i++) {
+        const progress = (t * 0.9 + i * 0.17) % 1;
+        const ex = baseX + Math.sin(i * 2.1 + t * 2) * 42;
+        const ey = baseY - progress * 125;
+        pctx.globalAlpha = (1 - progress) * 0.85;
+        pctx.fillStyle = i % 2 === 0 ? accent : '#f97316';
+        pctx.beginPath();
+        pctx.arc(ex, ey, 2.2, 0, Math.PI * 2);
+        pctx.fill();
+      }
+    } else if (charId === 'todo') {
+      // Bright clap spark between hands
+      const cx = (joints.fHand.x + joints.bHand.x) * 0.5;
+      const cy = (joints.fHand.y + joints.bHand.y) * 0.5;
+      const sparkR = 6 + Math.abs(Math.sin(t * 5)) * 7;
+      pctx.strokeStyle = '#e0e7ff';
+      pctx.lineWidth = 2;
+      pctx.beginPath();
+      pctx.moveTo(cx - sparkR, cy);
+      pctx.lineTo(cx + sparkR, cy);
+      pctx.moveTo(cx, cy - sparkR);
+      pctx.lineTo(cx, cy + sparkR);
+      pctx.stroke();
+    } else if (charId === 'megumi') {
+      // Floating shadow wisps
+      for (let i = 0; i < 5; i++) {
+        const progress = (t * 0.75 + i * 0.2) % 1;
+        const wx = baseX + Math.cos(i * 1.9 + t * 2.5) * 36;
+        const wy = baseY - 12 - progress * 105;
+        pctx.globalAlpha = (1 - progress) * 0.8;
+        pctx.fillStyle = accent;
+        pctx.beginPath();
+        pctx.arc(wx, wy, 2.5, 0, Math.PI * 2);
+        pctx.fill();
+      }
+    }
+    pctx.restore();
+  }
+
+  function renderCharPreviews(nowMs) {
+    const mirror = selectedP1 === selectedP2;
+    drawCharPreview(ui.csP1Preview, selectedP1, 1, false, nowMs);
+    drawCharPreview(ui.csP2Preview, selectedP2, -1, mirror, nowMs);
   }
 
   function buildCharGrid(gridEl, currentId, onPick) {
@@ -197,6 +469,7 @@ window.StickFight = window.StickFight || {};
       const card = document.createElement('button');
       card.type = 'button';
       card.className = 'cs-card' + (id === currentId ? ' selected' : '');
+      card.style.borderColor = id === currentId ? c.accent : '';
       card.innerHTML = `
         <div class="cs-card-dot" style="background:${c.accent}"></div>
         <div class="cs-card-name">${c.name}</div>
@@ -207,6 +480,7 @@ window.StickFight = window.StickFight || {};
   }
 
   function refreshCharSelect() {
+    const mirror = selectedP1 === selectedP2;
     ui.csP2Title.textContent = mode === 'pvp' ? 'JOGADOR 2' : (mode === 'training' ? 'BONECO DE TREINO' : 'CPU');
     buildCharGrid(ui.csP1Grid, selectedP1, (id) => {
       selectedP1 = id;
@@ -216,8 +490,11 @@ window.StickFight = window.StickFight || {};
       selectedP2 = id;
       refreshCharSelect();
     });
+    renderCharStats(ui.csP1Stats, selectedP1, false);
+    renderCharStats(ui.csP2Stats, selectedP2, mirror);
     renderCharDetails(ui.csP1Details, selectedP1);
     renderCharDetails(ui.csP2Details, selectedP2);
+    renderCharPreviews(performance.now());
   }
 
   function openCharSelect() {
@@ -354,6 +631,10 @@ window.StickFight = window.StickFight || {};
         maxShake = Math.max(maxShake, res.shake);
         trainingRegenDelay = 90;
       }
+    } else if (p1Hit && domains.tryHitClosedBarrier(p1, p1Hit.box, p1Hit.hitData, fx)) {
+      p1.markHitResolved(p1Hit.hitIndex, false);
+      maxHitstop = Math.max(maxHitstop, 4);
+      maxShake = Math.max(maxShake, 3);
     }
 
     if (p2Hit && boxesOverlap(p2Hit.box, p1Hurt)) {
@@ -364,6 +645,10 @@ window.StickFight = window.StickFight || {};
         maxHitstop = Math.max(maxHitstop, res.hitstop);
         maxShake = Math.max(maxShake, res.shake);
       }
+    } else if (p2Hit && domains.tryHitClosedBarrier(p2, p2Hit.box, p2Hit.hitData, fx)) {
+      p2.markHitResolved(p2Hit.hitIndex, false);
+      maxHitstop = Math.max(maxHitstop, 4);
+      maxShake = Math.max(maxShake, 3);
     }
 
     if (maxHitstop > 0) hitstopFrames = Math.max(hitstopFrames, maxHitstop);
@@ -471,13 +756,13 @@ window.StickFight = window.StickFight || {};
     // Check Domain Expansion activations (handles simultaneous same-frame activation cleanly!)
     if (p1.wantsDomainExpansion) {
       p1.wantsDomainExpansion = false;
-      const dRes = domains.activate(p1, fx, showBanner);
+      const dRes = domains.activate(p1, fx, showBanner, p2);
       hitstopFrames = Math.max(hitstopFrames, dRes.hitstop);
       shakeMag = Math.max(shakeMag, dRes.shake);
     }
     if (p2.wantsDomainExpansion) {
       p2.wantsDomainExpansion = false;
-      const dRes = domains.activate(p2, fx, showBanner);
+      const dRes = domains.activate(p2, fx, showBanner, p1);
       hitstopFrames = Math.max(hitstopFrames, dRes.hitstop);
       shakeMag = Math.max(shakeMag, dRes.shake);
     }
@@ -488,7 +773,7 @@ window.StickFight = window.StickFight || {};
 
       const prevP1Hp = p1.hp;
       const prevP2Hp = p2.hp;
-      const projRes = projectiles.update(p1, p2, fx, WORLD_W, obstacles);
+      const projRes = projectiles.update(p1, p2, fx, WORLD_W, obstacles, domains);
       if (projRes.hitstop > 0) hitstopFrames = Math.max(hitstopFrames, projRes.hitstop);
       if (projRes.shake > 0) shakeMag = Math.max(shakeMag, projRes.shake);
 
@@ -557,6 +842,11 @@ window.StickFight = window.StickFight || {};
   }
 
   function updateStatusPill(el, fighter) {
+    if (fighter.bodyReinforceActive) {
+      el.textContent = 'REFORÇO';
+      el.className = 'status-pill';
+      return;
+    }
     if (fighter.soulDebuffFrames > 0) {
       el.textContent = '-50% CURA';
       el.className = 'status-pill warn';
@@ -593,7 +883,8 @@ window.StickFight = window.StickFight || {};
     ui.p1EnergyText.textContent = p1.techniqueBurnout
       ? 'QUEIMADA!'
       : (p1.energy <= 15 ? `PERIGO ${Math.ceil(p1.energy)}` : (domains.hasActiveDomain(p1) ? `DOM ${Math.floor(p1.energy)}` : `CE ${Math.floor(p1.energy)}`));
-    ui.p1Reserve.textContent = `RES ${Math.floor(p1.reserveEnergy)} · BF ${p1Bf}%`;
+    const p1Disc = p1.kokusenHits > 0 ? ` · -${Math.round((1 - p1.getEnergyCostMultiplier()) * 100)}%CE` : '';
+    ui.p1Reserve.textContent = `RES ${Math.floor(p1.reserveEnergy)} · BF ${p1Bf}%${p1Disc}`;
     ui.p1Reserve.classList.toggle('empty', p1.reserveEnergy <= 0);
     updateStatusPill(ui.p1Status, p1);
     ui.p1Stamina.style.width = `${(p1.stamina / p1.maxStamina) * 100}%`;
@@ -608,7 +899,8 @@ window.StickFight = window.StickFight || {};
     ui.p2EnergyText.textContent = p2.techniqueBurnout
       ? 'QUEIMADA!'
       : (p2.energy <= 15 ? `PERIGO ${Math.ceil(p2.energy)}` : (domains.hasActiveDomain(p2) ? `DOM ${Math.floor(p2.energy)}` : `CE ${Math.floor(p2.energy)}`));
-    ui.p2Reserve.textContent = `RES ${Math.floor(p2.reserveEnergy)} · BF ${p2Bf}%`;
+    const p2Disc = p2.kokusenHits > 0 ? ` · -${Math.round((1 - p2.getEnergyCostMultiplier()) * 100)}%CE` : '';
+    ui.p2Reserve.textContent = `RES ${Math.floor(p2.reserveEnergy)} · BF ${p2Bf}%${p2Disc}`;
     ui.p2Reserve.classList.toggle('empty', p2.reserveEnergy <= 0);
     updateStatusPill(ui.p2Status, p2);
     ui.p2Stamina.style.width = `${(p2.stamina / p2.maxStamina) * 100}%`;
@@ -699,8 +991,9 @@ window.StickFight = window.StickFight || {};
     ctx.scale(camZoom, camZoom);
     ctx.translate(-camX, -anchorY);
 
-    // Draw base stage unless replaced by a Closed Domain / Clash
-    const replacedSky = domains.hasAny() && (domains.isClashing() || !domains.getDominantEntry().isOpen);
+    // Draw base stage unless replaced by a Closed Domain (with victim trapped) / Clash
+    const domEntry = domains.getDominantEntry();
+    const replacedSky = domains.hasAny() && (domains.isClashing() || (domEntry && !domEntry.isOpen && domEntry.victimTrapped));
     if (!replacedSky) {
       drawBaseWorldStage();
     }
@@ -742,10 +1035,13 @@ window.StickFight = window.StickFight || {};
     }
 
     render();
+    if (charSelectOpen) {
+      renderCharPreviews(now);
+    }
     requestAnimationFrame(loop);
   }
 
   applyCharacterSelection();
-  startMatch();
+  openCharSelect();
   requestAnimationFrame(loop);
 })(window.StickFight);

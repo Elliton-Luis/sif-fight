@@ -1,12 +1,13 @@
 window.StickFight = window.StickFight || {};
 
 (function (SF) {
-  // Infinite duration while caster has CE — low idle drain (~3.0 CE/s); attacking inside Domain spends extra CE!
-  const DOMAIN_ACTIVE_DRAIN = 0.05;
-  const DOMAIN_SHRINE_SLASH_COST = 2;  // Extra CE spent each time Malevolent Shrine lands an automatic slash
+  // Domains spend high CE upfront on creation, 0 CE to maintain, and allow CE recovery inside!
+  const DOMAIN_ACTIVE_DRAIN = 0;
+  const DOMAIN_SHRINE_SLASH_COST = 0;
   const DOMAIN_TECH_DAMAGE_MULT = 1.3; // +30% technique power inside own Domain!
   const CLOSED_BARRIER_RADIUS = 470;
-  const OPEN_DOMAIN_RADIUS = 780; // Massive 1560px Open Shrine (still escapable on the 2600px arena!)
+  const OPEN_DOMAIN_RADIUS = 780;
+  const OPEN_SHRINE_RADIUS = 1040; // Massive 2080px Open Malevolent Shrine!
 
   // Deterministic visuals across the expanded 2600px arena
   const COSMOS_STARS = Array.from({ length: 140 }, (_, i) => ({
@@ -17,8 +18,8 @@ window.StickFight = window.StickFight || {};
     hue: i % 4 === 0 ? '#93c5fd' : (i % 5 === 0 ? '#c4b5fd' : '#ffffff'),
   }));
 
-  const SHRINE_SWORDS = Array.from({ length: 38 }, (_, i) => ({
-    offset: -OPEN_DOMAIN_RADIUS + 30 + i * ((OPEN_DOMAIN_RADIUS * 2 - 60) / 37),
+  const SHRINE_SWORDS = Array.from({ length: 48 }, (_, i) => ({
+    offset: -OPEN_SHRINE_RADIUS + 30 + i * ((OPEN_SHRINE_RADIUS * 2 - 60) / 47),
     height: 62 + ((i * 37) % 92),
     tilt: (((i * 29) % 40) - 20) * (Math.PI / 180),
     width: 3 + (i % 3),
@@ -78,11 +79,11 @@ window.StickFight = window.StickFight || {};
 
     /**
      * Activates a fighter's Domain Expansion.
-     * - Subuxa's Malevolent Shrine is OPEN (no physical wall — enemy can escape its radius!).
-     * - Gogo's Infinite Void & Itadori's Soul Sanctuary are CLOSED (traps both fighters inside!).
-     * - Infinite duration while caster has CE (drains continuously until CE runs out or cancelled!).
+     * - Subuxa's Malevolent Shrine is OPEN (massive 2080px radius, escapable).
+     * - Closed Domains (Gogo / Itadori) only trap opponents who were INSIDE the radius at activation!
+     *   If the opponent was outside, they stay outside and can break the barrier from outside!
      */
-    activate(owner, fx, showBanner) {
+    activate(owner, fx, showBanner, opponent = null) {
       const cfg = owner.charDef.domain;
       if (!cfg) return { hitstop: 0, shake: 0 };
 
@@ -90,9 +91,14 @@ window.StickFight = window.StickFight || {};
       if (existingIdx !== -1) this.entries.splice(existingIdx, 1);
 
       const isOpen = cfg.type === 'malevolentShrine' || cfg.type === 'chimeraShadow';
-      const radius = isOpen ? OPEN_DOMAIN_RADIUS : CLOSED_BARRIER_RADIUS;
+      const radius = cfg.type === 'malevolentShrine'
+        ? OPEN_SHRINE_RADIUS
+        : (isOpen ? OPEN_DOMAIN_RADIUS : CLOSED_BARRIER_RADIUS);
       // Anchor origin inside valid stage area
       const originX = Math.max(owner.stageLeft + 180, Math.min(owner.stageRight - 180, owner.x));
+      const victimTrapped = isOpen
+        ? false
+        : (opponent ? Math.abs(opponent.x - originX) <= radius : true);
 
       this.entries.push({
         owner,
@@ -100,6 +106,7 @@ window.StickFight = window.StickFight || {};
         originX,
         radius,
         isOpen,
+        victimTrapped,
         elapsed: 0,
         integrity: cfg.integrity || 15,
         maxIntegrity: cfg.integrity || 15,
@@ -116,7 +123,9 @@ window.StickFight = window.StickFight || {};
       if (this.isClashing()) {
         if (showBanner) showBanner('DISPUTA DE DOMÍNIOS!', 75);
       } else {
-        const tag = isOpen ? `${cfg.name} (ABERTO)!` : `${cfg.name}!`;
+        const tag = isOpen
+          ? `${cfg.name} (ABERTO)!`
+          : (victimTrapped ? `${cfg.name}!` : `${cfg.name} (OPONENTE FORA!)`);
         if (showBanner) showBanner(tag, 65);
       }
 
@@ -173,18 +182,76 @@ window.StickFight = window.StickFight || {};
     }
 
     /**
-     * Enforces CLOSED domain barrier bounds (Gogo / Itadori) — Subuxa's OPEN domain does NOT trap!
+     * Enforces CLOSED domain barrier bounds:
+     * - Caster is always kept inside [left, right].
+     * - Victim is kept inside ONLY if victimTrapped is true; otherwise kept OUTSIDE so they can break the shell!
      */
     enforceClosedBarriers(p1, p2) {
+      const outsidePad = 20;
       for (const e of this.entries) {
         if (e.isOpen) continue;
         const left = Math.max(p1.stageLeft, e.originX - e.radius);
         const right = Math.min(p1.stageRight, e.originX + e.radius);
-        for (const f of [p1, p2]) {
-          if (f.x < left) { f.x = left; if (f.vx < 0) f.vx = 0; }
-          if (f.x > right) { f.x = right; if (f.vx > 0) f.vx = 0; }
+        const victim = e.owner === p1 ? p2 : p1;
+
+        // Owner is always inside
+        if (e.owner.x < left) { e.owner.x = left; if (e.owner.vx < 0) e.owner.vx = 0; }
+        if (e.owner.x > right) { e.owner.x = right; if (e.owner.vx > 0) e.owner.vx = 0; }
+
+        if (e.victimTrapped) {
+          if (victim.x < left) { victim.x = left; if (victim.vx < 0) victim.vx = 0; }
+          if (victim.x > right) { victim.x = right; if (victim.vx > 0) victim.vx = 0; }
+        } else {
+          // Keep outside fighter outside the closed shell
+          if (victim.x >= left - outsidePad && victim.x <= right + outsidePad) {
+            if (victim.x <= e.originX) {
+              victim.x = Math.max(victim.stageLeft, left - outsidePad);
+              if (victim.vx > 0) victim.vx = 0;
+            } else {
+              victim.x = Math.min(victim.stageRight, right + outsidePad);
+              if (victim.vx < 0) victim.vx = 0;
+            }
+          }
         }
       }
+    }
+
+    /**
+     * Allows an outside fighter to attack and shatter a closed domain barrier from the outside!
+     */
+    tryHitClosedBarrier(attacker, hitBox, hitData, fx) {
+      if (!hitBox) return false;
+      for (const e of this.entries) {
+        if (e.isOpen || e.victimTrapped || e.owner === attacker || e.integrity <= 0) continue;
+        const left = Math.max(attacker.stageLeft, e.originX - e.radius);
+        const right = Math.min(attacker.stageRight, e.originX + e.radius);
+        const wallTop = attacker.groundY - 240;
+        const wallBot = attacker.groundY + 10;
+        const wallHalfW = 28;
+
+        const hitsLeft = hitBox.x + hitBox.w >= left - wallHalfW && hitBox.x <= left + wallHalfW;
+        const hitsRight = hitBox.x + hitBox.w >= right - wallHalfW && hitBox.x <= right + wallHalfW;
+        const hitsY = hitBox.y + hitBox.h >= wallTop && hitBox.y <= wallBot;
+
+        if ((hitsLeft || hitsRight) && hitsY) {
+          const dmg = Math.max(1, Math.round((hitData.damage || 6) * 0.65));
+          e.integrity = Math.max(0, e.integrity - dmg);
+          const impactX = hitsLeft ? left : right;
+          const impactY = Math.min(attacker.groundY - 20, Math.max(wallTop + 20, hitBox.y + hitBox.h * 0.5));
+          if (fx) {
+            fx.spawnHitSpark(impactX, impactY, attacker.facing, Boolean(hitData.heavy));
+            fx.spawnText(impactX, impactY - 26, `-${dmg} BARREIRA`, e.owner.accent);
+          }
+          if (e.integrity <= 0) {
+            SF.Sound.shieldBreak();
+            if (fx) fx.spawnText(impactX, impactY - 56, 'BARREIRA QUEBRADA!', '#f43f5e');
+          } else {
+            SF.Sound.hit(Boolean(hitData.heavy));
+          }
+          return true;
+        }
+      }
+      return false;
     }
 
     update(p1, p2, fx, roundPhase) {
@@ -192,17 +259,10 @@ window.StickFight = window.StickFight || {};
 
       for (const e of this.entries) {
         e.elapsed++;
-        // Infinite duration while caster has CE — continuously drains CE!
-        if (roundPhase === 'FIGHT' && e.owner.state !== 'KO') {
-          e.owner.energy = Math.max(0, e.owner.energy - DOMAIN_ACTIVE_DRAIN);
-          if (e.owner.energy <= 0) {
-            e.owner.triggerExhaustionKO(fx);
-          }
-        }
       }
 
-      // Remove collapsed or caster-KO'd domains simultaneously
-      this.entries = this.entries.filter((e) => e.integrity > 0 && e.owner.state !== 'KO' && e.owner.energy > 0);
+      // Remove collapsed or caster-KO'd domains (0 maintenance drain, so energy <= 0 no longer collapses it!)
+      this.entries = this.entries.filter((e) => e.integrity > 0 && e.owner.state !== 'KO');
 
       // Trap fighters inside closed barriers (Gogo / Itadori); Subuxa's Open Domain lets you run away!
       this.enforceClosedBarriers(p1, p2);
@@ -259,10 +319,24 @@ window.StickFight = window.StickFight || {};
         return false;
       }
 
-      // Closed Domain (Gogo / Itadori): replaces the sky & draws glowing barrier walls!
+      // Closed Domain (Gogo / Itadori): if victim is trapped, replaces the whole sky;
+      // if victim is outside, clips the domain interior inside [left, right] so the outside arena remains visible!
+      if (dom.victimTrapped) {
+        this.drawSingleDomainBg(ctx, dom, worldW, canvasH, groundY);
+        this.drawClosedBarrierWalls(ctx, dom, groundY);
+        return true;
+      }
+
+      const left = Math.max(dom.owner.stageLeft, dom.originX - dom.radius);
+      const right = Math.min(dom.owner.stageRight, dom.originX + dom.radius);
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(left, -400, right - left, groundY + 410);
+      ctx.clip();
       this.drawSingleDomainBg(ctx, dom, worldW, canvasH, groundY);
+      ctx.restore();
       this.drawClosedBarrierWalls(ctx, dom, groundY);
-      return true;
+      return false;
     }
 
     /**
@@ -304,10 +378,22 @@ window.StickFight = window.StickFight || {};
       } else {
         const dom = this.entries[0];
         const primary = dom.owner.accent;
-        const kind = dom.isOpen ? 'ABERTO (FUGÍVEL)' : 'FECHADO';
+        const kind = dom.isOpen
+          ? 'ABERTO (FUGÍVEL)'
+          : (dom.victimTrapped ? 'FECHADO' : 'FECHADO · OPONENTE FORA (QUEBRÁVEL)');
         const closeKey = dom.owner.id === 'p1' ? 'C' : 'Num6';
-        ctx.fillStyle = primary;
-        ctx.fillText(`${dom.config.name} · ${kind} · [${closeKey}] ENCERRAR DOMÍNIO`, midX, baseY + 8);
+        if (!dom.isOpen && !dom.victimTrapped) {
+          const pct = Math.max(0, dom.integrity / dom.maxIntegrity);
+          ctx.fillStyle = 'rgba(0,0,0,0.72)';
+          ctx.fillRect(midX - 130, baseY - 12, 260, 7);
+          ctx.fillStyle = primary;
+          ctx.fillRect(midX - 130, baseY - 12, 260 * pct, 7);
+          ctx.fillStyle = '#f8fafc';
+          ctx.fillText(`${dom.config.name} · BARREIRA ${Math.ceil(dom.integrity)}/${dom.maxIntegrity} · [${closeKey}] ENCERRAR`, midX, baseY + 12);
+        } else {
+          ctx.fillStyle = primary;
+          ctx.fillText(`${dom.config.name} · ${kind} · [${closeKey}] ENCERRAR DOMÍNIO`, midX, baseY + 8);
+        }
       }
       ctx.restore();
     }
