@@ -491,7 +491,7 @@ window.StickFight = window.StickFight || {};
 
     const f = facing || 1;
     const isHeavy = !silhouetteOnly && (charId === 'todo' || charId === 'toji');
-    const lw = isHeavy ? lineWidth * 1.24 : lineWidth * 1.06;
+    const lw = isHeavy ? lineWidth * 1.38 : lineWidth * 1.06;
     const outline = '#070a12';
 
     const drawSeg = (a, b, stroke, width) => {
@@ -563,8 +563,8 @@ window.StickFight = window.StickFight || {};
     drawSeg(j.hip, j.bKnee, pantsBack, lw * 1.06);
     drawSeg(j.bKnee, j.bFoot, pantsBack, lw * 0.96);
     drawBoot(j.bFoot, f);
-    drawSeg(j.shoulder, j.bElbow, armUpperBack, lw * (charId === 'subuxa' ? 1.12 : 0.92));
-    drawSeg(j.bElbow, j.bHand, armForeBack, lw * 0.84);
+    drawSeg(j.shoulder, j.bElbow, armUpperBack, lw * (charId === 'subuxa' ? 1.12 : (isHeavy ? 1.22 : 0.92)));
+    drawSeg(j.bElbow, j.bHand, armForeBack, lw * (isHeavy ? 1.04 : 0.84));
 
     // Sculpted Torso Polygon (broader shoulders tapering to waist)
     const tx = j.shoulder.x - j.hip.x;
@@ -572,8 +572,8 @@ window.StickFight = window.StickFight || {};
     const tLen = Math.hypot(tx, ty) || 1;
     const nx = -ty / tLen;
     const ny = tx / tLen;
-    const shHalf = isHeavy ? 10.5 : 8.6;
-    const hpHalf = isHeavy ? 6.6 : 5.6;
+    const shHalf = isHeavy ? 15.5 : 8.6;
+    const hpHalf = isHeavy ? 7.8 : 5.6;
 
     const torsoColor = silhouetteOnly ? color : (
       charId === 'subuxa' ? '#f1f5f9' :
@@ -975,9 +975,18 @@ window.StickFight = window.StickFight || {};
       }
     }
 
-    // Front arm (with layered sleeve vs bare forearm + cuffs)
-    drawSeg(j.shoulder, j.fElbow, armUpperColor, lw * (charId === 'subuxa' ? 1.15 : 0.96));
-    drawSeg(j.fElbow, j.fHand, armForeColor, lw * 0.88);
+    // Front arm (with layered sleeve vs bare forearm + cuffs + muscular deltoid cap for Toji/Todo)
+    if (isHeavy) {
+      ctx.fillStyle = armUpperColor;
+      ctx.strokeStyle = outline;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(j.shoulder.x + f * 3, j.shoulder.y + 1, 7.6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+    drawSeg(j.shoulder, j.fElbow, armUpperColor, lw * (charId === 'subuxa' ? 1.15 : (isHeavy ? 1.24 : 0.96)));
+    drawSeg(j.fElbow, j.fHand, armForeColor, lw * (isHeavy ? 1.06 : 0.88));
     if (!silhouetteOnly && charId === 'higuruma') {
       // Crisp white shirt cuff at wrist
       ctx.fillStyle = '#f8fafc';
