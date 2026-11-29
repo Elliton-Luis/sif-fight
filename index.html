@@ -198,20 +198,52 @@
       <canvas id="game-canvas" width="1100" height="560"></canvas>
     </main>
 
-    <!-- Controls Legend (compact 9-key layout per player) -->
+    <!-- Controls Legend (2-block layout: P1 & P2) -->
     <footer class="controls-bar">
-      <div class="ctrl-group">
-        <span class="ctrl-title p1-color">P1 (ESQUERDA)</span>
-        <span class="ctrl-item"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Mover / Parry</span>
-        <span class="ctrl-item"><kbd>F</kbd> Soco · <kbd>G</kbd> Chute · <kbd>F</kbd>+<kbd>G</kbd> Agarrão · <kbd>H</kbd> Golpe Especial (Upper)</span>
-        <span class="ctrl-item"><kbd>R</kbd> Técnica (<kbd>S</kbd>+<kbd>R</kbd>: Vazio Roxo / Corte do Mundo) · <kbd>X</kbd> Reversa (segurar: Cura / +<kbd>R</kbd>: Vermelho)</span>
-        <span class="ctrl-item"><kbd>C</kbd> Dom. Simples · <kbd>→</kbd>+<kbd>C</kbd> Expansão · <kbd>Q</kbd> Reserva · <kbd>Shift</kbd> Dash · <kbd>Espaço</kbd> Defesa · <kbd>E</kbd> Reforço</span>
+      <div class="ctrl-block ctrl-block-p1">
+        <div class="ctrl-block-header">
+          <span class="ctrl-title p1-color">P1 (ESQUERDA)</span>
+          <span class="ctrl-sub">Teclado (WASD + Letras)</span>
+        </div>
+        <div class="ctrl-grid">
+          <div class="ctrl-cell"><span class="ctrl-label">Mover / Parry</span><span class="ctrl-keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span></div>
+          <div class="ctrl-cell"><span class="ctrl-label">Soco</span><span class="ctrl-keys"><kbd>F</kbd></span></div>
+          <div class="ctrl-cell"><span class="ctrl-label">Chute</span><span class="ctrl-keys"><kbd>G</kbd></span></div>
+          <div class="ctrl-cell"><span class="ctrl-label">Agarrão</span><span class="ctrl-keys"><kbd>F</kbd>+<kbd>G</kbd></span></div>
+          <div class="ctrl-cell"><span class="ctrl-label">Especial</span><span class="ctrl-keys"><kbd>H</kbd></span></div>
+          <div class="ctrl-cell"><span class="ctrl-label">Técnica</span><span class="ctrl-keys"><kbd>R</kbd></span></div>
+          <div class="ctrl-cell"><span class="ctrl-label">Ultimato</span><span class="ctrl-keys"><kbd>S</kbd>+<kbd>R</kbd></span></div>
+          <div class="ctrl-cell"><span class="ctrl-label">Reversa (Cura)</span><span class="ctrl-keys"><kbd>X</kbd></span></div>
+          <div class="ctrl-cell"><span class="ctrl-label">Dom. Simples</span><span class="ctrl-keys"><kbd>C</kbd></span></div>
+          <div class="ctrl-cell"><span class="ctrl-label">Expansão</span><span class="ctrl-keys"><kbd>→</kbd>+<kbd>C</kbd></span></div>
+          <div class="ctrl-cell"><span class="ctrl-label">Reserva</span><span class="ctrl-keys"><kbd>Q</kbd></span></div>
+          <div class="ctrl-cell"><span class="ctrl-label">Reforço</span><span class="ctrl-keys"><kbd>E</kbd></span></div>
+          <div class="ctrl-cell"><span class="ctrl-label">Defesa</span><span class="ctrl-keys"><kbd>Espaço</kbd></span></div>
+          <div class="ctrl-cell"><span class="ctrl-label">Dash</span><span class="ctrl-keys"><kbd>Shift</kbd></span></div>
+        </div>
       </div>
-      <div class="ctrl-group" id="p2-controls">
-        <span class="ctrl-title p2-color">P2 (SETAS + NUMPAD)</span>
-        <span class="ctrl-item"><kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd> Mover</span>
-        <span class="ctrl-item"><kbd>1</kbd> Soco · <kbd>2</kbd> Chute · <kbd>1</kbd>+<kbd>2</kbd> Agarrão · <kbd>3</kbd> Golpe Especial</span>
-        <span class="ctrl-item"><kbd>4</kbd> Técnica (<kbd>↓</kbd>+<kbd>4</kbd>: Ultimato) · <kbd>5</kbd> Reversa · <kbd>6</kbd> Domínio · <kbd>7</kbd> Reserva · <kbd>0</kbd> Dash · <kbd>9</kbd> Defesa · <kbd>8</kbd> Reforço</span>
+
+      <div class="ctrl-block ctrl-block-p2" id="p2-controls">
+        <div class="ctrl-block-header">
+          <span class="ctrl-title p2-color">P2 (DIREITA)</span>
+          <span class="ctrl-sub">Setas + Numpad</span>
+        </div>
+        <div class="ctrl-grid">
+          <div class="ctrl-cell"><span class="ctrl-label">Mover / Parry</span><span class="ctrl-keys"><kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd></span></div>
+          <div class="ctrl-cell"><span class="ctrl-label">Soco</span><span class="ctrl-keys"><kbd>1</kbd></span></div>
+          <div class="ctrl-cell"><span class="ctrl-label">Chute</span><span class="ctrl-keys"><kbd>2</kbd></span></div>
+          <div class="ctrl-cell"><span class="ctrl-label">Agarrão</span><span class="ctrl-keys"><kbd>1</kbd>+<kbd>2</kbd></span></div>
+          <div class="ctrl-cell"><span class="ctrl-label">Especial</span><span class="ctrl-keys"><kbd>3</kbd></span></div>
+          <div class="ctrl-cell"><span class="ctrl-label">Técnica</span><span class="ctrl-keys"><kbd>4</kbd></span></div>
+          <div class="ctrl-cell"><span class="ctrl-label">Ultimato</span><span class="ctrl-keys"><kbd>↓</kbd>+<kbd>4</kbd></span></div>
+          <div class="ctrl-cell"><span class="ctrl-label">Reversa (Cura)</span><span class="ctrl-keys"><kbd>5</kbd></span></div>
+          <div class="ctrl-cell"><span class="ctrl-label">Dom. Simples</span><span class="ctrl-keys"><kbd>6</kbd></span></div>
+          <div class="ctrl-cell"><span class="ctrl-label">Expansão</span><span class="ctrl-keys"><kbd>←</kbd>+<kbd>6</kbd></span></div>
+          <div class="ctrl-cell"><span class="ctrl-label">Reserva</span><span class="ctrl-keys"><kbd>7</kbd></span></div>
+          <div class="ctrl-cell"><span class="ctrl-label">Reforço</span><span class="ctrl-keys"><kbd>8</kbd></span></div>
+          <div class="ctrl-cell"><span class="ctrl-label">Defesa</span><span class="ctrl-keys"><kbd>9</kbd>/<kbd>.</kbd></span></div>
+          <div class="ctrl-cell"><span class="ctrl-label">Dash</span><span class="ctrl-keys"><kbd>0</kbd></span></div>
+        </div>
       </div>
     </footer>
   </div>
