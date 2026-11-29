@@ -49,6 +49,7 @@ window.StickFight = window.StickFight || {};
     btnSound: document.getElementById('btn-sound'),
     btnReset: document.getElementById('btn-reset'),
     modeButtons: document.querySelectorAll('.mode-btn'),
+    cpuDifficulty: document.getElementById('cpu-difficulty'),
 
     charOverlay: document.getElementById('char-select-overlay'),
     csP1Grid: document.getElementById('cs-p1-grid'),
@@ -171,10 +172,19 @@ window.StickFight = window.StickFight || {};
     startMatch();
   });
 
+  if (ui.cpuDifficulty) {
+    ai.setDifficulty(ui.cpuDifficulty.value);
+    ui.cpuDifficulty.addEventListener('change', () => {
+      ai.setDifficulty(ui.cpuDifficulty.value);
+      if (charSelectOpen) refreshCharSelect();
+    });
+  }
+
   ui.modeButtons.forEach((btn) => {
     btn.addEventListener('click', () => {
       mode = btn.dataset.mode;
       ui.modeButtons.forEach((b) => b.classList.toggle('active', b === btn));
+      if (ui.cpuDifficulty) ui.cpuDifficulty.disabled = mode !== 'cpu';
       updateFighterNameLabels();
       if (charSelectOpen) {
         refreshCharSelect();
@@ -481,7 +491,9 @@ window.StickFight = window.StickFight || {};
 
   function refreshCharSelect() {
     const mirror = selectedP1 === selectedP2;
-    ui.csP2Title.textContent = mode === 'pvp' ? 'JOGADOR 2' : (mode === 'training' ? 'BONECO DE TREINO' : 'CPU');
+    const diffNames = { easy: 'FÁCIL', medium: 'MÉDIO', hard: 'DIFÍCIL', insane: 'MONSTRO' };
+    const diffTag = ui.cpuDifficulty ? (diffNames[ui.cpuDifficulty.value] || 'MÉDIO') : 'MÉDIO';
+    ui.csP2Title.textContent = mode === 'pvp' ? 'JOGADOR 2' : (mode === 'training' ? 'BONECO DE TREINO' : `CPU (${diffTag})`);
     buildCharGrid(ui.csP1Grid, selectedP1, (id) => {
       selectedP1 = id;
       refreshCharSelect();

@@ -131,6 +131,16 @@ body {
   color: #fff;
 }
 
+.difficulty-select {
+  appearance: auto;
+  padding: 5px 8px;
+}
+
+.difficulty-select:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 .btn.is-on {
   background: rgba(56, 189, 248, 0.18);
   border-color: var(--p1-color);

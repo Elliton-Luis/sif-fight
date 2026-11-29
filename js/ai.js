@@ -1,12 +1,68 @@
 window.StickFight = window.StickFight || {};
 
 (function (SF) {
+  const DIFFICULTIES = {
+    easy: {
+      reactDelay: 56,
+      minStartupFrame: 7,
+      blockChance: 0.08,
+      sdChance: 0.14,
+      comboChance: 0.24,
+      healChance: 0.008,
+      ultChance: 0.006,
+      domainChance: 0.008,
+      timerMult: 1.9,
+    },
+    medium: {
+      reactDelay: 38,
+      minStartupFrame: 5,
+      blockChance: 0.18,
+      sdChance: 0.25,
+      comboChance: 0.45,
+      healChance: 0.016,
+      ultChance: 0.012,
+      domainChance: 0.016,
+      timerMult: 1.35,
+    },
+    hard: {
+      reactDelay: 26,
+      minStartupFrame: 4,
+      blockChance: 0.28,
+      sdChance: 0.36,
+      comboChance: 0.70,
+      healChance: 0.028,
+      ultChance: 0.020,
+      domainChance: 0.026,
+      timerMult: 1.0,
+    },
+    insane: {
+      reactDelay: 14,
+      minStartupFrame: 2,
+      blockChance: 0.44,
+      sdChance: 0.55,
+      comboChance: 0.88,
+      healChance: 0.045,
+      ultChance: 0.032,
+      domainChance: 0.045,
+      timerMult: 0.72,
+    },
+  };
+
   class AIController {
     constructor() {
+      this.difficulty = 'medium';
       this.decisionTimer = 0;
       this.intent = 'idle';
       this.reactionDelay = 0;
       this.healHoldCounter = 0;
+    }
+
+    setDifficulty(level) {
+      this.difficulty = DIFFICULTIES[level] ? level : 'medium';
+    }
+
+    getConfig() {
+      return DIFFICULTIES[this.difficulty] || DIFFICULTIES.medium;
     }
 
     reset() {
@@ -74,9 +130,11 @@ window.StickFight = window.StickFight || {};
         out.reserve = true;
       }
 
+      const cfg = this.getConfig();
+
       // Use Reversa (hold 10 frames) to heal burnout or low HP when safe
       if (caps.reversa && me.canAct() && me.healCooldown <= 0 && me.energy >= 38) {
-        if (me.techniqueBurnout || (me.hp < me.maxHp * 0.45 && dist > 150 && Math.random() < 0.03)) {
+        if (me.techniqueBurnout || (me.hp < me.maxHp * 0.45 && dist > 150 && Math.random() < cfg.healChance)) {
           this.healHoldCounter = 11;
           out.reversa = true;
           return out;
@@ -84,7 +142,7 @@ window.StickFight = window.StickFight || {};
       }
 
       // Use 1-shot Ultimate (Down + Technique) when available & energy ready
-      if (caps.ultimate && !me.ultimateUsed && !me.techniqueBurnout && me.canAct() && me.energy >= 65 && foe.hp <= foe.maxHp * 0.55 && dist > 140 && Math.random() < 0.02) {
+      if (caps.ultimate && !me.ultimateUsed && !me.techniqueBurnout && me.canAct() && me.energy >= 65 && foe.hp <= foe.maxHp * 0.55 && dist > 140 && Math.random() < cfg.ultChance) {
         out.down = true;
         out.technique = true;
         return out;
@@ -93,7 +151,7 @@ window.StickFight = window.StickFight || {};
       // Domain Expansion or Counter-Expansion (Forward + Domain)
       const foeHasDomain = domains && domains.hasUncontestedDomain(foe);
       if (caps.expandDomain && !me.techniqueBurnout && me.domainsUsed < 2 && me.energy >= 85 && me.canAct()) {
-        const chance = foeHasDomain ? 0.08 : 0.025;
+        const chance = foeHasDomain ? cfg.domainChance * 3 : cfg.domainChance;
         if (Math.random() < chance) {
           out[fwdKey] = true;
           out.domain = true;
@@ -101,13 +159,13 @@ window.StickFight = window.StickFight || {};
         }
       }
 
-      // Reactive blocking (human-like reaction: ignores first 4f of startup, moderate chance, longer cooldown!)
-      if ((foe.state === 'ATTACK' && foe.stateFrame >= 4 && dist < 150) || foeHasDomain) {
+      // Reactive blocking (scaled by difficulty)
+      if ((foe.state === 'ATTACK' && foe.stateFrame >= cfg.minStartupFrame && dist < 150) || foeHasDomain) {
         if (me.canAct() && this.reactionDelay <= 0) {
-          if (foeHasDomain && caps.simpleDomain && !me.techniqueBurnout && me.energy >= 30 && Math.random() < 0.35) {
+          if (foeHasDomain && caps.simpleDomain && !me.techniqueBurnout && me.energy >= 30 && Math.random() < cfg.sdChance) {
             this.intent = 'simpleDomain';
             this.decisionTimer = 26;
-          } else if (foe.state === 'ATTACK' && Math.random() < 0.28) {
+          } else if (foe.state === 'ATTACK' && Math.random() < cfg.blockChance) {
             if (foe.currentMove && foe.currentMove.isMagic && caps.simpleDomain && !me.techniqueBurnout && me.energy >= 24) {
               this.intent = 'simpleDomain';
               this.decisionTimer = 20;
@@ -117,25 +175,25 @@ window.StickFight = window.StickFight || {};
               this.decisionTimer = 18;
             }
           }
-          this.reactionDelay = 28;
+          this.reactionDelay = cfg.reactDelay;
         }
       }
       if (this.reactionDelay > 0) this.reactionDelay--;
 
-      // Combo follow-ups on hit
+      // Combo follow-ups on hit (scaled by difficulty)
       if (me.state === 'ATTACK' && me.moveHasHit && me.currentMove) {
-        if (me.moveName === 'jab' && Math.random() < 0.72) {
+        if (me.moveName === 'jab' && Math.random() < cfg.comboChance) {
           out.punch = true;
           return out;
         }
-        if (me.moveName === 'straight' && Math.random() < 0.68) {
+        if (me.moveName === 'straight' && Math.random() < cfg.comboChance * 0.95) {
           const r = Math.random();
           if (r < 0.4) out.punch = true;
           else if (r < 0.75) out.kick = true;
           else out.special = true;
           return out;
         }
-        if (me.moveName === 'frontKick' && Math.random() < 0.62) {
+        if (me.moveName === 'frontKick' && Math.random() < cfg.comboChance * 0.88) {
           out.kick = true;
           return out;
         }
@@ -144,6 +202,7 @@ window.StickFight = window.StickFight || {};
       this.decisionTimer--;
       if (this.decisionTimer <= 0) {
         this.pickIntent(me, foe, dist, style);
+        this.decisionTimer = Math.max(4, Math.round(this.decisionTimer * cfg.timerMult));
       }
 
       switch (this.intent) {
