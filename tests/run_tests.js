@@ -131,9 +131,9 @@ test('Kashimo: electric charge accumulation, expiration, and taking damage', () 
   m.p2.input.guard = false;
   m.p2.state = 'IDLE';
 
-  // Clean hit applies 1 charge
+  // Clean hit applies 1 charge (deterministic without random Black Flash)
   m.p1.moveAppliedCharge = false;
-  m.p2.receiveHit({ damage: 6, hitstun: 10, blockstun: 8, hitstop: 3, knockbackX: 2, knockbackY: 0, hitLevel: 'mid' }, m.p1, m.fx, false, false);
+  m.p2.receiveHit({ damage: 6, hitstun: 10, blockstun: 8, hitstop: 3, knockbackX: 2, knockbackY: 0, hitLevel: 'mid', noBlackFlash: true }, m.p1, m.fx, false, false);
   assert.strictEqual(m.p2.getStatus('electricCharge').stacks, 1);
 
   // Taking damage does not remove Kashimo's charges on opponent
@@ -301,12 +301,12 @@ test('Higuruma: Absolution, Confiscation, Death Penalty & Executioner Sword', ()
 });
 
 // ===== TOJI TESTS =====
-test('Toji: No CE, no exhaustion KO, no Black Flash, stamina moves & Sorcerer Killer', () => {
+test('Toji: No CE, no exhaustion KO, no Black Flash, stamina moves & immune to Shrine slashes', () => {
   const m = makeMatch('toji', 'gogo');
   assert.strictEqual(m.p1.hasCursedEnergy(), false);
   assert.strictEqual(m.p1.energy, 0);
-  assert.strictEqual(m.p1.maxHp, 288);
-  assert.strictEqual(m.p1.maxStamina, 130);
+  assert.strictEqual(m.p1.maxHp, 310);
+  assert.strictEqual(m.p1.maxStamina, 140);
   assert.strictEqual(m.p1.getBlackFlashChance(true), 0);
 
   // Zero CE does NOT cause exhaustion KO
@@ -320,21 +320,28 @@ test('Toji: No CE, no exhaustion KO, no Black Flash, stamina moves & Sorcerer Ki
   // Soul Split Katana applies -60% heal debuff
   m.p2.x = m.p1.x + 60;
   m.p1.startMove('soulSplitKatana', m.fx, { opponent: m.p2 });
-  assert(m.p1.stamina < 130, 'Should spend stamina, not CE');
+  assert(m.p1.stamina < 140, 'Should spend stamina, not CE');
   stepFrames(m, 30);
-  m.p2.receiveHit({ damage: 16, hitstun: 18, blockstun: 10, hitstop: 5, knockbackX: 4, knockbackY: 0, hitLevel: 'mid', appliesSoulDebuff: 300, soulHealMult: 0.4 }, m.p1, m.fx, false, false);
+  m.p2.receiveHit({ damage: 22, hitstun: 18, blockstun: 10, hitstop: 5, knockbackX: 4, knockbackY: 0, hitLevel: 'mid', appliesSoulDebuff: 300, soulHealMult: 0.4 }, m.p1, m.fx, false, false);
   assert.strictEqual(m.p2.soulHealMult, 0.4);
 
-  // Immune to Gogo Infinite Void sure-hit lock, vulnerable to Subuxa Malevolent Shrine environmental slashes
+  // Immune to Gogo Infinite Void sure-hit lock AND Subuxa Malevolent Shrine normal slashes
   m.p2.energy = 100;
   stepFrames(m, 2, {}, { right: true, domain: true });
   assert.strictEqual(m.domains.hasSureHit(m.p2, m.p1), false, 'Infinite Void sure-hit does not lock onto Toji');
+
+  const mSub = makeMatch('toji', 'subuxa');
+  mSub.p2.energy = 100;
+  stepFrames(mSub, 2, {}, { right: true, domain: true });
+  const tojiHpBefore = mSub.p1.hp;
+  stepFrames(mSub, 130); // > 2 seconds inside Malevolent Shrine
+  assert.strictEqual(mSub.p1.hp, tojiHpBefore, 'Toji should be immune to Malevolent Shrine normal slashes');
 
   // Works in P2 slot & Confiscation disables tools without touching stamina/stats
   const m2 = makeMatch('higuruma', 'toji');
   m2.p2.addStatus({ id: 'confiscation', source: 'higuruma', duration: 300, policy: 'ignore' });
   assert.strictEqual(m2.p2.startMove('invertedSpear', m2.fx, { opponent: m2.p1 }), false, 'Confiscation disables cursed tool');
-  assert.strictEqual(m2.p2.maxStamina, 130, 'Confiscation preserves Toji stamina & stats');
+  assert.strictEqual(m2.p2.maxStamina, 140, 'Confiscation preserves Toji stamina & stats');
   assert.strictEqual(m2.p2.startMove('jab', m2.fx, { opponent: m2.p1 }), true, 'Toji keeps physicals');
 });
 

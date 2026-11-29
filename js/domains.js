@@ -90,8 +90,8 @@ window.StickFight = window.StickFight || {};
       const dom = this.getDominantEntry();
       if (!dom || dom.owner !== fighter) return false;
       if (dom.config.type !== 'infiniteVoid' && dom.config.type !== 'malevolentShrine') return false;
-      // Infinite Void's CE-based sure-hit does NOT auto-lock onto fighters without Cursed Energy (Toji)
-      if (dom.config.type === 'infiniteVoid' && target && target.hasCursedEnergy && !target.hasCursedEnergy()) return false;
+      // Fighters without Cursed Energy (Toji) are immune to Domain sure-hit lock!
+      if (target && target.hasCursedEnergy && !target.hasCursedEnergy()) return false;
       if (target && !this.isPositionInside(dom, target.x)) return false;
       return true;
     }
@@ -457,7 +457,7 @@ window.StickFight = window.StickFight || {};
         }
       }
 
-      if (dom.config.type === 'malevolentShrine' && victim.state !== 'KO') {
+      if (dom.config.type === 'malevolentShrine' && victim.state !== 'KO' && (!victim.hasCursedEnergy || victim.hasCursedEnergy())) {
         // Only hits if victim is INSIDE the Open Domain's radius (escaping stops the slashes!)
         if (this.isPositionInside(dom, victim.x)) {
           dom.dotTimer--;
