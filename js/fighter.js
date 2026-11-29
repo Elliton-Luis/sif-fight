@@ -9,7 +9,7 @@ window.StickFight = window.StickFight || {};
   const DASH_BACK_SPEED = 11.4;
   const DASH_FRAMES = 11;
   const DASH_COST = 34;
-  const BUFFER_WINDOW = 7;
+  const BUFFER_WINDOW = 9;
 
   // Combat & Jujutsu constants (preserving existing balanced values)
   const ENERGY_SURVIVAL_REGEN = 0.095; // ~5.7 CE/s
@@ -1505,15 +1505,21 @@ window.StickFight = window.StickFight || {};
       }
       const m = this.currentMove;
 
+      const makeBox = (hb) => {
+        // Extend melee hitbox inward to x=0 so point-blank attacks never whiff!
+        const hbX = Math.min(hb.x, 0);
+        const hbW = hb.w + (hb.x - hbX);
+        const x = this.facing === 1 ? this.x + hbX : this.x - hbX - hbW;
+        return { x, y: this.y + hb.y, w: hbW, h: hb.h };
+      };
+
       if (m.hits) {
         for (let i = 0; i < m.hits.length; i++) {
           if (this.usedHitIndices.has(i)) continue;
           const h = m.hits[i];
           if (this.stateFrame >= h.start && this.stateFrame < h.end) {
-            const hb = h.hitbox;
-            const x = this.facing === 1 ? this.x + hb.x : this.x - hb.x - hb.w;
             return {
-              box: { x, y: this.y + hb.y, w: hb.w, h: hb.h },
+              box: makeBox(h.hitbox),
               hitData: h,
               hitIndex: i,
               reinforced: this.moveReinforced,
@@ -1525,10 +1531,8 @@ window.StickFight = window.StickFight || {};
 
       if (this.usedHitIndices.has(0)) return null;
       if (this.stateFrame >= m.startup && this.stateFrame < m.startup + m.active) {
-        const hb = m.hitbox;
-        const x = this.facing === 1 ? this.x + hb.x : this.x - hb.x - hb.w;
         return {
-          box: { x, y: this.y + hb.y, w: hb.w, h: hb.h },
+          box: makeBox(m.hitbox),
           hitData: m,
           hitIndex: 0,
           reinforced: this.moveReinforced,

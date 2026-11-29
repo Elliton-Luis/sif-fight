@@ -62,11 +62,18 @@ window.StickFight = window.StickFight || {};
     csP2Details: document.getElementById('cs-p2-details'),
     csP2Title: document.getElementById('cs-p2-title'),
     btnStartFight: document.getElementById('btn-start-fight'),
+    matchResultOverlay: document.getElementById('match-result-overlay'),
+    mrTitle: document.getElementById('mr-title'),
+    mrScore: document.getElementById('mr-score'),
+    mrSub: document.getElementById('mr-sub'),
+    btnBackMenu: document.getElementById('btn-back-menu'),
   };
 
   let mode = 'cpu'; // 'cpu' | 'training' | 'pvp'
   let showHitboxes = false;
   let charSelectOpen = false;
+  let matchResultOpen = false;
+  let matchResultTimer = 0;
   let selectedP1 = 'gogo';
   let selectedP2 = 'subuxa';
 
@@ -130,6 +137,11 @@ window.StickFight = window.StickFight || {};
     if (e.code === 'Backspace' && !charSelectOpen) {
       e.preventDefault();
       startMatch();
+      return;
+    }
+    if (e.code === 'Enter' && matchResultOpen) {
+      e.preventDefault();
+      returnToMenuFromResult();
       return;
     }
     if (e.code === 'Enter' && charSelectOpen) {
@@ -572,6 +584,35 @@ window.StickFight = window.StickFight || {};
     ui.charOverlay.classList.remove('open');
   }
 
+  function showMatchResult() {
+    matchResultOpen = true;
+    matchResultTimer = 240; // 4 seconds
+    const p2Label = mode === 'cpu' ? `CPU (${p2.name})` : `P2 (${p2.name})`;
+    const winnerText = p1.roundsWon > p2.roundsWon
+      ? `VITÓRIA DE P1 — ${p1.name}!`
+      : (p2.roundsWon > p1.roundsWon ? `VITÓRIA DE ${p2Label}!` : 'EMPATE!');
+    ui.mrTitle.textContent = winnerText;
+    ui.mrScore.innerHTML = `
+      <span style="color:${p1.accent}">P1 (${p1.name})</span>
+      <span class="mr-num">${p1.roundsWon} × ${p2.roundsWon}</span>
+      <span style="color:${p2.accent}">${p2Label}</span>
+    `;
+    ui.mrSub.textContent = 'Voltando ao menu em 4s...';
+    ui.matchResultOverlay.classList.add('open');
+    showBanner('');
+  }
+
+  function returnToMenuFromResult() {
+    matchResultOpen = false;
+    matchResultTimer = 0;
+    ui.matchResultOverlay.classList.remove('open');
+    openCharSelect();
+  }
+
+  if (ui.btnBackMenu) {
+    ui.btnBackMenu.addEventListener('click', returnToMenuFromResult);
+  }
+
   function applyCharacterSelection() {
     const mirror = selectedP1 === selectedP2;
     p1.setCharacter(selectedP1, false);
@@ -763,6 +804,16 @@ window.StickFight = window.StickFight || {};
   function stepSimulation() {
     if (charSelectOpen) return;
 
+    if (matchResultOpen) {
+      matchResultTimer--;
+      ui.mrSub.textContent = `Voltando ao menu em ${Math.max(1, Math.ceil(matchResultTimer / 60))}s...`;
+      if (matchResultTimer <= 0) {
+        returnToMenuFromResult();
+      }
+      fx.update();
+      return;
+    }
+
     if (shakeMag > 0) {
       shakeMag *= 0.82;
       if (shakeMag < 0.4) shakeMag = 0;
@@ -805,7 +856,7 @@ window.StickFight = window.StickFight || {};
       phaseTimer--;
       if (phaseTimer <= 0) {
         if (p1.roundsWon >= 2 || p2.roundsWon >= 2) {
-          startMatch();
+          showMatchResult();
         } else {
           roundNumber++;
           startRound();

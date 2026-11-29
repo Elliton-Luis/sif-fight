@@ -358,6 +358,19 @@ test('Full 10-character roster & AI regression check', () => {
   }
 });
 
+test('Point-blank ("colado") melee jab connects cleanly when fighters overlap', () => {
+  const m = makeMatch('itadori', 'gogo');
+  m.p1.x = 1900;
+  m.p2.x = 1900; // Completely overlapping
+  m.p1.startMove('jab', m.fx, { opponent: m.p2 });
+  stepFrames(m, 4);
+  const hit = m.p1.getActiveHit();
+  assert(hit, 'Jab should be active');
+  const hurt = m.p2.getHurtbox();
+  const overlaps = hit.box.x < hurt.x + hurt.w && hit.box.x + hit.box.w > hurt.x && hit.box.y < hurt.y + hurt.h && hit.box.y + hit.box.h > hurt.y;
+  assert(overlaps, 'Point-blank jab hitbox must overlap opponent hurtbox');
+});
+
 let passed = 0;
 let failed = 0;
 for (const t of tests) {

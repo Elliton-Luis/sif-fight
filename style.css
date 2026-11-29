@@ -885,3 +885,64 @@ kbd {
   border-bottom-width: 2px;
   border-radius: 4px;
 }
+
+/* Match Result Scoreboard Overlay */
+.match-result-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(7, 9, 15, 0.85);
+  backdrop-filter: blur(5px);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  z-index: 18;
+}
+
+.match-result-overlay.open {
+  display: flex;
+}
+
+.mr-panel {
+  background: #141926;
+  border: 2px solid var(--accent);
+  border-radius: 14px;
+  padding: 24px 36px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.8);
+  min-width: 420px;
+}
+
+.mr-title {
+  font-size: 1.5rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  color: var(--accent);
+}
+
+.mr-score {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  font-size: 1.45rem;
+  font-weight: 900;
+  background: #0c101a;
+  border: 1px solid #263047;
+  border-radius: 10px;
+  padding: 12px 24px;
+  width: 100%;
+}
+
+.mr-num {
+  font-size: 2.1rem;
+  color: #f8fafc;
+}
+
+.mr-sub {
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
