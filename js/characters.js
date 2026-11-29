@@ -505,7 +505,7 @@ window.StickFight = window.StickFight || {};
       commandSummary: [
         'Téc: Lança Invertida (14% STM, 16 HP, anula projéteis)',
         '→+Téc: Katana Divisora (20% STM, 22 HP, -60% cura 5s)',
-        '←+Téc: Corrente de Mil Milhas (16% STM, 14 HP, puxa alvo)',
+        '←+Téc: Corrente de Mil Milhas (16% STM, 14 HP, gira em 330px)',
         '↓+Téc: Caçador de Feiticeiros (1x, req 65% STM, 48 HP)',
         'Imune a acerto garantido e cortes do Santuário do Subuxa',
       ],

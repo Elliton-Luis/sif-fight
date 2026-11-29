@@ -901,7 +901,7 @@ window.StickFight = window.StickFight || {};
       moves: [
         { title: 'Lança Invertida do Céu', keys: ['R'], p2Keys: ['Num4'], desc: '14% Stamina (16 HP). Anula projéteis amaldiçoados que tocarem a hitbox da lança.', anim: 'spear', color: '#cbd5e1' },
         { title: 'Katana Divisora de Almas', keys: ['Frente', 'R'], p2Keys: ['Frente', 'Num4'], desc: '20% Stamina (22 HP). Reduz a cura do adversário em 60% por 5 segundos.', anim: 'gavel', color: '#94a3b8' },
-        { title: 'Corrente de Mil Milhas', keys: ['Trás', 'R'], p2Keys: ['Trás', 'Num4'], desc: '16% Stamina (14 HP). Ataque de longo alcance que puxa o oponente para perto.', anim: 'chain', color: '#e2e8f0' },
+        { title: 'Corrente de Mil Milhas', keys: ['Trás', 'R'], p2Keys: ['Trás', 'Num4'], desc: '16% Stamina (14 HP). Gira a corrente ao redor do corpo atingindo 330px de diâmetro!', anim: 'chain', color: '#e2e8f0' },
         { title: 'Caçador de Feiticeiros (1x)', keys: ['S', 'R'], p2Keys: ['↓', 'Num4'], desc: 'Req 65% Stamina. Investida rápida de 48 HP que continua apenas se o 1º golpe acertar!', anim: 'sorcererKiller', color: '#f97316' },
       ],
     },
@@ -1318,14 +1318,19 @@ window.StickFight = window.StickFight || {};
         tctx.lineTo(240, groundY - 48);
         tctx.stroke();
       }
-    } else if (mv.anim === 'chain' && phase >= 0.25 && phase <= 0.72) {
-      tctx.strokeStyle = '#e2e8f0';
-      tctx.setLineDash([6, 4]);
-      tctx.lineWidth = 3;
+    } else if (mv.anim === 'chain' && phase >= 0.2 && phase <= 0.8) {
+      const ang = phase * 24;
+      const rx = 125;
+      const ry = 46;
+      tctx.strokeStyle = 'rgba(226, 232, 240, 0.8)';
+      tctx.lineWidth = 3.5;
       tctx.beginPath();
-      tctx.moveTo(j1.fHand.x, j1.fHand.y);
-      tctx.lineTo(p2X, groundY - 68);
+      tctx.ellipse(p1X, groundY - 68, rx, ry, 0, ang - 2.2, ang + 0.3);
       tctx.stroke();
+      tctx.fillStyle = '#f8fafc';
+      tctx.beginPath();
+      tctx.arc(p1X + Math.cos(ang) * rx, groundY - 68 + Math.sin(ang) * ry, 5, 0, Math.PI * 2);
+      tctx.fill();
     } else if (mv.anim === 'doors' && phase >= 0.35 && phase <= 0.8) {
       tctx.fillStyle = 'rgba(34, 197, 94, 0.35)';
       tctx.strokeStyle = '#4ade80';

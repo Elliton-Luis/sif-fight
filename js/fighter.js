@@ -2043,6 +2043,9 @@ window.StickFight = window.StickFight || {};
       SF.Poses.drawSkeleton(ctx, this.joints, this.color, 6.5, false, this.accent, this.ribbon, this.charId, this.facing);
       ctx.restore();
 
+      if (this.state === 'ATTACK' && this.moveName === 'thousandMileChain' && this.currentMove) {
+        this.drawSpinningChain(ctx);
+      }
       if (this.state === 'ATTACK' && this.moveName === 'castFireArrow' && this.currentMove && this.stateFrame < this.currentMove.startup) {
         this.drawChargingFireArrow(ctx);
       }
@@ -2170,6 +2173,75 @@ window.StickFight = window.StickFight || {};
           ctx.stroke();
         }
       }
+      ctx.restore();
+    }
+
+    drawSpinningChain(ctx) {
+      const m = this.currentMove;
+      const total = this.getMoveTotalFrames(m);
+      const t = this.stateFrame;
+      const cx = this.joints.fHand ? this.joints.fHand.x : this.x;
+      const cy = this.joints.fHand ? this.joints.fHand.y : this.y - 68;
+      const maxR = 165; // 330px diameter
+      let r = maxR;
+      if (t < m.startup) {
+        r = 28 + (t / Math.max(1, m.startup)) * (maxR - 28);
+      } else if (t > m.startup + m.active) {
+        const recP = (t - (m.startup + m.active)) / Math.max(1, total - (m.startup + m.active));
+        r = maxR * Math.max(0.15, 1 - recP);
+      }
+      const angle = t * 0.62 * this.facing;
+
+      ctx.save();
+      ctx.translate(cx, cy);
+
+      // Outer motion-blur slash arcs (330px diameter)
+      ctx.shadowColor = '#cbd5e1';
+      ctx.shadowBlur = 14;
+      for (let ring = 0; ring < 2; ring++) {
+        const rr = r * (ring === 0 ? 1 : 0.72);
+        ctx.strokeStyle = ring === 0 ? 'rgba(226, 232, 240, 0.75)' : 'rgba(148, 163, 184, 0.45)';
+        ctx.lineWidth = ring === 0 ? 4.5 : 2.5;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, rr, rr * 0.42, 0, angle - 2.1, angle + 0.35);
+        ctx.stroke();
+      }
+
+      // Spiral metallic chain links from hand to spinning blade tip
+      const links = 14;
+      for (let i = 1; i <= links; i++) {
+        const frac = i / links;
+        const la = angle - (1 - frac) * 1.1 * this.facing;
+        const lr = r * frac;
+        const lx = Math.cos(la) * lr;
+        const ly = Math.sin(la) * lr * 0.42;
+        ctx.save();
+        ctx.translate(lx, ly);
+        ctx.rotate(la + Math.PI * 0.5);
+        ctx.strokeStyle = i % 2 === 0 ? '#e2e8f0' : '#94a3b8';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 5.2, 2.8, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Spinning blade tip at outer edge
+      const tipX = Math.cos(angle) * r;
+      const tipY = Math.sin(angle) * r * 0.42;
+      ctx.translate(tipX, tipY);
+      ctx.rotate(angle + (this.facing >= 0 ? 0.4 : -0.4));
+      ctx.fillStyle = '#f8fafc';
+      ctx.strokeStyle = '#991b1b';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(14, 0);
+      ctx.lineTo(-8, -7);
+      ctx.lineTo(-4, 0);
+      ctx.lineTo(-8, 7);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
       ctx.restore();
     }
 
