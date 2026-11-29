@@ -196,12 +196,19 @@ window.StickFight = window.StickFight || {};
 
   ui.btnHitboxes.addEventListener('click', toggleHitboxes);
   ui.btnSound.addEventListener('click', toggleSound);
-  ui.btnReset.addEventListener('click', () => startMatch());
+  ui.btnReset.addEventListener('click', () => {
+    if (mode === 'tower') startTowerRun();
+    else startMatch();
+  });
   ui.btnChars.addEventListener('click', () => openCharSelect());
   ui.btnStartFight.addEventListener('click', () => {
     closeCharSelect();
-    applyCharacterSelection();
-    startMatch();
+    if (mode === 'tower') {
+      startTowerRun();
+    } else {
+      applyCharacterSelection();
+      startMatch();
+    }
   });
 
   if (ui.cpuDifficulty) {
@@ -217,9 +224,14 @@ window.StickFight = window.StickFight || {};
       mode = btn.dataset.mode;
       ui.modeButtons.forEach((b) => b.classList.toggle('active', b === btn));
       if (ui.cpuDifficulty) ui.cpuDifficulty.disabled = mode !== 'cpu';
+      if (mode !== 'tower' && ui.cpuDifficulty) {
+        ai.setDifficulty(ui.cpuDifficulty.value);
+      }
       updateFighterNameLabels();
       if (charSelectOpen) {
         refreshCharSelect();
+      } else if (mode === 'tower') {
+        startTowerRun();
       } else {
         startMatch();
       }
@@ -571,11 +583,50 @@ window.StickFight = window.StickFight || {};
     }
   }
 
+  // ===== Mortal Kombat-style Tower (Mata-Mata) =====
+  let towerLadder = [];
+  let towerIndex = 0;
+
+  function buildTowerLadder(playerCharId) {
+    const finalBoss = playerCharId === 'gogo'
+      ? 'subuxa'
+      : (playerCharId === 'subuxa' ? 'gogo' : (Math.random() < 0.5 ? 'subuxa' : 'gogo'));
+    const pool = SF.Characters.ROSTER_ORDER.filter((id) => id !== finalBoss && id !== playerCharId);
+    for (let i = pool.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const tmp = pool[i];
+      pool[i] = pool[j];
+      pool[j] = tmp;
+    }
+    pool.push(finalBoss);
+    return pool;
+  }
+
+  function applyTowerDifficulty() {
+    if (towerIndex === towerLadder.length - 1) ai.setDifficulty('hard');
+    else if (towerIndex >= 5) ai.setDifficulty('hard');
+    else if (towerIndex >= 2) ai.setDifficulty('medium');
+    else ai.setDifficulty('easy');
+  }
+
+  function startTowerRun() {
+    towerLadder = buildTowerLadder(selectedP1);
+    towerIndex = 0;
+    selectedP2 = towerLadder[0];
+    applyTowerDifficulty();
+    applyCharacterSelection();
+    startMatch();
+  }
+
   function refreshCharSelect() {
     const mirror = selectedP1 === selectedP2;
     const diffNames = { easy: 'FÁCIL', medium: 'MÉDIO', hard: 'DIFÍCIL', insane: 'MONSTRO' };
     const diffTag = ui.cpuDifficulty ? (diffNames[ui.cpuDifficulty.value] || 'MÉDIO') : 'MÉDIO';
-    ui.csP2Title.textContent = mode === 'pvp' ? 'JOGADOR 2' : (mode === 'training' ? 'BONECO DE TREINO' : `CPU (${diffTag})`);
+    ui.csP2Title.textContent = mode === 'pvp'
+      ? 'JOGADOR 2'
+      : (mode === 'training'
+        ? 'BONECO DE TREINO'
+        : (mode === 'tower' ? 'TORRE MATA-MATA (BOSS: GOGO / SUBUXA)' : `CPU (${diffTag})`));
     buildCharGrid(ui.csP1Grid, selectedP1, (id) => {
       selectedP1 = id;
       refreshCharSelect();
@@ -603,24 +654,59 @@ window.StickFight = window.StickFight || {};
     ui.charOverlay.classList.remove('open');
   }
 
+  let towerAdvancing = false;
+
   function showMatchResult() {
     matchResultOpen = true;
-    matchResultTimer = 240; // 4 seconds
-    const p2Label = mode === 'cpu' ? `CPU (${p2.name})` : `P2 (${p2.name})`;
-    const winnerText = p1.roundsWon > p2.roundsWon
+    towerAdvancing = false;
+    const isTower = mode === 'tower';
+    const isFinalBoss = isTower && towerIndex === towerLadder.length - 1;
+    const p1WonMatch = p1.roundsWon > p2.roundsWon;
+    matchResultTimer = (isTower && p1WonMatch && !isFinalBoss) ? 165 : 240;
+
+    const p2Label = mode === 'pvp' ? `P2 (${p2.name})` : (isTower && isFinalBoss ? `BOSS (${p2.name})` : `CPU (${p2.name})`);
+    let winnerText = p1WonMatch
       ? `VITÓRIA DE P1 — ${p1.name}!`
       : (p2.roundsWon > p1.roundsWon ? `VITÓRIA DE ${p2Label}!` : 'EMPATE!');
+
+    let towerSub = '';
+    if (isTower) {
+      if (p1WonMatch && !isFinalBoss) {
+        towerAdvancing = true;
+        const nextChar = SF.Characters.getCharacter(towerLadder[towerIndex + 1]);
+        const nextIsBoss = towerIndex + 1 === towerLadder.length - 1;
+        winnerText = `LUTA ${towerIndex + 1}/${towerLadder.length} VENCIDA!`;
+        towerSub = nextIsBoss
+          ? `BOSS FINAL A SEGUIR: ${nextChar.name}!`
+          : `Próximo oponente (${towerIndex + 2}/${towerLadder.length}): ${nextChar.name}`;
+        if (ui.btnBackMenu) ui.btnBackMenu.textContent = 'PRÓXIMA LUTA';
+      } else if (p1WonMatch && isFinalBoss) {
+        winnerText = `CAMPEÃO DO MATA-MATA — ${p1.name}!`;
+        towerSub = `Você derrotou o Boss Final ${p2.name} e zerou a torre!`;
+        if (ui.btnBackMenu) ui.btnBackMenu.textContent = 'VOLTAR AO MENU';
+      } else {
+        winnerText = `ELIMINADO NA LUTA ${towerIndex + 1}/${towerLadder.length}`;
+        if (ui.btnBackMenu) ui.btnBackMenu.textContent = 'VOLTAR AO MENU';
+      }
+    } else if (ui.btnBackMenu) {
+      ui.btnBackMenu.textContent = 'VOLTAR AO MENU';
+    }
+
     ui.mrTitle.textContent = winnerText;
     const flawlessNote = (p1.flawlessWins > 0 || p2.flawlessWins > 0)
-      ? `<div style="width:100%;margin-top:8px;font-size:0.95rem;color:#fde047;font-weight:800;letter-spacing:0.06em;">★ HUMILHOU (VITÓRIA PERFEITA): P1 (${p1.flawlessWins || 0}) · ${mode === 'cpu' ? 'CPU' : 'P2'} (${p2.flawlessWins || 0})</div>`
+      ? `<div style="width:100%;margin-top:8px;font-size:0.95rem;color:#fde047;font-weight:800;letter-spacing:0.06em;">★ HUMILHOU (VITÓRIA PERFEITA): P1 (${p1.flawlessWins || 0}) · ${mode === 'pvp' ? 'P2' : 'CPU'} (${p2.flawlessWins || 0})</div>`
+      : '';
+    const towerNote = towerSub
+      ? `<div style="width:100%;margin-top:6px;font-size:0.92rem;color:#38bdf8;font-weight:700;">${towerSub}</div>`
       : '';
     ui.mrScore.innerHTML = `
       <span style="color:${p1.accent}">P1 (${p1.name})</span>
       <span class="mr-num">${p1.roundsWon} × ${p2.roundsWon}</span>
       <span style="color:${p2.accent}">${p2Label}</span>
       ${flawlessNote}
+      ${towerNote}
     `;
-    ui.mrSub.textContent = 'Voltando ao menu em 4s...';
+    ui.mrSub.textContent = towerAdvancing ? 'Próxima luta em 3s...' : 'Voltando ao menu em 4s...';
     ui.matchResultOverlay.classList.add('open');
     showBanner('');
   }
@@ -629,6 +715,16 @@ window.StickFight = window.StickFight || {};
     matchResultOpen = false;
     matchResultTimer = 0;
     ui.matchResultOverlay.classList.remove('open');
+    if (towerAdvancing && mode === 'tower' && towerIndex + 1 < towerLadder.length) {
+      towerAdvancing = false;
+      towerIndex++;
+      selectedP2 = towerLadder[towerIndex];
+      applyTowerDifficulty();
+      applyCharacterSelection();
+      startMatch();
+      return;
+    }
+    towerAdvancing = false;
     openCharSelect();
   }
 
@@ -1240,7 +1336,10 @@ window.StickFight = window.StickFight || {};
     ui.p1Name.textContent = `P1 — ${p1.name}`;
     ui.p1Name.style.color = p1.accent;
     if (mode === 'cpu') ui.p2Name.textContent = `CPU — ${p2.name}`;
-    else if (mode === 'training') ui.p2Name.textContent = `${p2.name} (TREINO)`;
+    else if (mode === 'tower') {
+      const isBoss = towerLadder.length > 0 && towerIndex === towerLadder.length - 1;
+      ui.p2Name.textContent = isBoss ? `BOSS FINAL — ${p2.name}` : `TORRE ${towerIndex + 1}/${towerLadder.length || 9} — ${p2.name}`;
+    } else if (mode === 'training') ui.p2Name.textContent = `${p2.name} (TREINO)`;
     else ui.p2Name.textContent = `P2 — ${p2.name}`;
     ui.p2Name.style.color = p2.accent;
   }
@@ -1290,9 +1389,15 @@ window.StickFight = window.StickFight || {};
     } else {
       roundPhase = 'INTRO';
       phaseTimer = 75;
-      ui.roundLabel.textContent = `ROUND ${roundNumber}`;
+      if (mode === 'tower' && towerLadder.length > 0) {
+        const isBoss = towerIndex === towerLadder.length - 1;
+        ui.roundLabel.textContent = isBoss ? `BOSS FINAL · R${roundNumber}` : `LUTA ${towerIndex + 1}/${towerLadder.length} · R${roundNumber}`;
+        showBanner(isBoss && roundNumber === 1 ? `BOSS FINAL: ${p2.name}!\nROUND ${roundNumber}` : `ROUND ${roundNumber}`);
+      } else {
+        ui.roundLabel.textContent = `ROUND ${roundNumber}`;
+        showBanner(`ROUND ${roundNumber}`);
+      }
       ui.timer.textContent = '99';
-      showBanner(`ROUND ${roundNumber}`);
     }
     syncHud();
   }
@@ -1430,7 +1535,8 @@ window.StickFight = window.StickFight || {};
 
     if (matchResultOpen) {
       matchResultTimer--;
-      ui.mrSub.textContent = `Voltando ao menu em ${Math.max(1, Math.ceil(matchResultTimer / 60))}s...`;
+      const secs = Math.max(1, Math.ceil(matchResultTimer / 60));
+      ui.mrSub.textContent = towerAdvancing ? `Próxima luta em ${secs}s...` : `Voltando ao menu em ${secs}s...`;
       if (matchResultTimer <= 0) {
         returnToMenuFromResult();
       }
