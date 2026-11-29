@@ -18,8 +18,10 @@ window.StickFight = window.StickFight || {};
   const DOMAIN_SHIELD_HIT_COST = 8;
   const DOMAIN_SHIELD_ULT_COST = 55;
   const SIMPLE_DOMAIN_RADIUS = 115;
-  const DOMAIN_EXPANSION_REQ = 55;     // Needs >=55 CE; drains ~27.6 CE/s until closed or exhausted!
-  const DOMAIN_EXPANSION_COST = 25;    // Upfront burst cost
+  const DOMAIN_EXPANSION_REQ = 55;     // Needs >=55 CE; low idle drain (~3 CE/s) + extra CE spent when attacking!
+  const DOMAIN_EXPANSION_COST = 15;    // Upfront burst cost
+  const DOMAIN_MELEE_EXTRA_COST = 3;   // Extra CE spent per physical attack while maintaining a Domain
+  const DOMAIN_TECH_EXTRA_COST = 4;    // Extra CE spent per technique while maintaining a Domain
   const MAX_SAFE_DOMAINS = 2;
   const BURNOUT_DAMAGE = 18;
   const HEAL_ENERGY_COST = 20;
@@ -391,6 +393,9 @@ window.StickFight = window.StickFight || {};
           if (move.isSummonMove && domains) {
             cost = Math.round(cost * domains.getSummonCostMultiplier(this));
           }
+          if (this.inOwnDomain) {
+            cost += DOMAIN_TECH_EXTRA_COST;
+          }
           if (this.magicCooldown > 0 || (cost > 0 && this.energy < cost)) {
             return false;
           }
@@ -410,6 +415,15 @@ window.StickFight = window.StickFight || {};
       if (ctx.reinforced && !isTechMove && !move.isThrow && !this.techniqueBurnout && this.energy >= REINFORCE_COST) {
         this.energy = Math.max(0, this.energy - REINFORCE_COST);
         reinforced = true;
+        if (this.energy <= 0) {
+          this.triggerExhaustionKO(fx);
+          return true;
+        }
+      }
+
+      // Maintaining a Domain spends extra CE when attacking
+      if (this.inOwnDomain && !isTechMove) {
+        this.energy = Math.max(0, this.energy - DOMAIN_MELEE_EXTRA_COST);
         if (this.energy <= 0) {
           this.triggerExhaustionKO(fx);
           return true;

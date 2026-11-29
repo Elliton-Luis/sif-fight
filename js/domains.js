@@ -1,8 +1,9 @@
 window.StickFight = window.StickFight || {};
 
 (function (SF) {
-  // Infinite duration while caster has CE — drains MUCH more CE than Simple Domain (~27.6 CE/s vs ~13.2 CE/s)!
-  const DOMAIN_ACTIVE_DRAIN = 0.46;
+  // Infinite duration while caster has CE — low idle drain (~3.0 CE/s); attacking inside Domain spends extra CE!
+  const DOMAIN_ACTIVE_DRAIN = 0.05;
+  const DOMAIN_SHRINE_SLASH_COST = 2;  // Extra CE spent each time Malevolent Shrine lands an automatic slash
   const DOMAIN_TECH_DAMAGE_MULT = 1.3; // +30% technique power inside own Domain!
   const CLOSED_BARRIER_RADIUS = 470;
   const OPEN_DOMAIN_RADIUS = 780; // Massive 1560px Open Shrine (still escapable on the 2600px arena!)
@@ -228,6 +229,10 @@ window.StickFight = window.StickFight || {};
                 victim.vy = -6;
                 victim.grounded = false;
                 SF.Sound.ko();
+              }
+              dom.owner.energy = Math.max(0, dom.owner.energy - DOMAIN_SHRINE_SLASH_COST);
+              if (dom.owner.energy <= 0) {
+                dom.owner.triggerExhaustionKO(fx);
               }
             }
           }
