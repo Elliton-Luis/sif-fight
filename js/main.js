@@ -868,7 +868,7 @@ window.StickFight = window.StickFight || {};
     choso: {
       guide: 'Prepare o campo com até 3 esferas de Convergência, exploda-as com Supernova no timing certo e puna saltos/recuos com Sangue Perfurante venenoso.',
       moves: [
-        { title: 'Sangue Perfurante', keys: ['R'], p2Keys: ['Num4'], desc: '26 CE. Feixe fino e muito rápido (80% da arena, 15 HP) que aplica veneno (4 HP em 4s).', anim: 'beam', color: '#dc2626' },
+        { title: 'Sangue Perfurante', keys: ['R'], p2Keys: ['Num4'], desc: '26 CE. Feixe fino e muito rápido (80% da arena, 15 HP) que acumula veneno (+1 HP/s por acerto, até 6x).', anim: 'beam', color: '#dc2626' },
         { title: 'Convergência', keys: ['Frente', 'R'], p2Keys: ['Frente', 'Num4'], desc: '12 CE. Cria até 3 esferas de sangue comprimido à frente para controle territorial.', anim: 'pushOrb', color: '#b91c1c' },
         { title: 'Supernova', keys: ['S', 'R'], p2Keys: ['↓', 'Num4'], desc: '8 CE. Avisa por 12f e detona todas as esferas (100% / 60% / 35% de dano + veneno).', anim: 'discharge', color: '#ef4444' },
         { title: 'Escama Vermelha', keys: ['Trás', 'R'], p2Keys: ['Trás', 'Num4'], desc: '20 CE. Fortalecimento de sangue por 5s (+15% dano físico e velocidade, 10s cooldown).', anim: 'buff', color: '#dc2626' },
@@ -1782,8 +1782,9 @@ window.StickFight = window.StickFight || {};
       el.className = 'status-pill warn';
       return;
     }
-    if (fighter.hasStatus('poison')) {
-      el.textContent = 'VENENO';
+    const poison = fighter.getStatus('poison');
+    if (poison) {
+      el.textContent = `VENENO ${poison.stacks || 1}x`;
       el.className = 'status-pill warn';
       return;
     }

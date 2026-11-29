@@ -1749,7 +1749,7 @@ window.StickFight = window.StickFight || {};
         });
       }
 
-      // Choso Passive: apply Blood Poison on clean blood-technique hits (4 HP over 4s, refreshes duration)
+      // Choso Passive: Blood Poison stacks per blood-technique hit (1 HP/s per stack, up to 6x)
       if (hitData.appliesPoison) {
         this.addStatus({
           id: 'poison',
@@ -1757,11 +1757,14 @@ window.StickFight = window.StickFight || {};
           duration: 240, // 4 seconds
           tickInterval: 60,
           intensity: 1,
-          policy: 'refresh',
+          stacks: 1,
+          maxStacks: 6,
+          policy: 'stack',
           color: '#dc2626',
           onTick: (f, eff, fxObj) => {
-            f.hp = Math.max(0, f.hp - eff.intensity);
-            if (fxObj) fxObj.spawnText(f.x, f.y - 122, '-1 VENENO', '#dc2626');
+            const poisonDmg = eff.stacks || 1;
+            f.hp = Math.max(0, f.hp - poisonDmg);
+            if (fxObj) fxObj.spawnText(f.x, f.y - 122, `-${poisonDmg} VENENO`, '#dc2626');
             if (f.hp <= 0) {
               f.state = 'KO';
               f.stateFrame = 0;

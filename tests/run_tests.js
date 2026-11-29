@@ -205,6 +205,17 @@ test('Choso: blood orbs cap at 3, Supernova progressive damage, and poison non-i
   m.p1.magicCooldown = 0;
   m.p1.energy = 100;
   assert.strictEqual(m.p1.startMove('flowingRedScale', m.fx, { opponent: m.p2, entities: m.entities }), true);
+
+  // Poison stacks per hit: 1 hit = 1 stack, 2 hits = 2 stacks, capped at 6
+  const mP = makeMatch('choso', 'gogo');
+  const poisonHit = { damage: 4, hitstun: 10, blockstun: 6, hitstop: 3, knockbackX: 2, knockbackY: 0, hitLevel: 'mid', appliesPoison: true };
+  mP.p2.receiveHit(poisonHit, mP.p1, mP.fx, true, false);
+  assert.strictEqual(mP.p2.getStatus('poison').stacks, 1, '1st poison hit gives 1 stack');
+  mP.p2.receiveHit(poisonHit, mP.p1, mP.fx, true, false);
+  assert.strictEqual(mP.p2.getStatus('poison').stacks, 2, '2nd poison hit gives 2 stacks');
+  const hpBeforeTick = mP.p2.hp;
+  stepFrames(mP, 62);
+  assert.strictEqual(hpBeforeTick - mP.p2.hp, 2, '2 poison stacks should deal 2 HP on tick');
   stepFrames(m, 12);
   assert(m.p1.hasStatus('bodyBuff'));
   m.p1.magicCooldown = 0;
