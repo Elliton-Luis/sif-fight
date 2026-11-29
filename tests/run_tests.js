@@ -231,10 +231,10 @@ test('Hakari: Gamble probability progression, Jackpot activation, auto-regen, an
   assert.strictEqual(m.p1.energy, 100, 'Jackpot restores CE to 100');
   assert(!m.domains.hasActiveDomain(m.p1), 'Domain closes upon Jackpot');
 
-  // Auto-regen respects maxHp and soulDebuffFrames
+  // Auto-regen respects maxHp and soulDebuffFrames (ER infinita: 30 HP/s)
   m.p1.hp = 200;
-  stepFrames(m, 60); // +4 HP
-  assert.strictEqual(m.p1.hp, 204, 'Jackpot auto-regens 4 HP/sec');
+  stepFrames(m, 60); // +30 HP
+  assert.strictEqual(m.p1.hp, 230, 'Jackpot auto-regens 30 HP/sec');
 
   // Cannot expand another domain during Jackpot
   assert.strictEqual(m.p1.tryRequestDomainExpansion(m.fx), false);

@@ -455,7 +455,7 @@ window.StickFight = window.StickFight || {};
         '→+Téc: Portas do Trem (18 CE, 8 HP, fecha à frente)',
         '←+Téc: Energia Áspera (12 CE, +15% dano físico por 4s)',
         '→+Dom: Aposta Mortal Ociosa (85 req / 80 CE, 5 sorteios)',
-        'Jackpot: 10s com 100 CE contínua e +4 HP/s automático',
+        'Jackpot: 10s com 100 CE contínua e ER infinita (+30 HP/s)',
       ],
     },
 

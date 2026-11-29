@@ -660,14 +660,17 @@ window.StickFight = window.StickFight || {};
         id: 'jackpot',
         source: 'hakari',
         duration: 600, // 10 seconds
-        tickInterval: 15, // +1 HP every 15f = 4 HP/s
+        tickInterval: 2, // +1 HP every 2f = 30 HP/s (ER infinita!)
         intensity: 0.10,
         policy: 'ignore',
         color: '#22c55e',
-        onTick: (f) => {
+        onTick: (f, eff, fxObj) => {
           if (f.state === 'KO' || f.hp >= f.maxHp) return;
           const healMult = f.soulDebuffFrames > 0 ? (f.soulHealMult || 0.5) : 1.0;
           f.hp = Math.min(f.maxHp, f.hp + 1 * healMult);
+          if (fxObj && eff.duration % 12 === 0) {
+            fxObj.spawnMagicExplosion(f.x, f.y - 68, '#22c55e', '#bbf7d0');
+          }
         },
         onExpire: (f, _eff, fxObj) => {
           f.energy = Math.min(f.maxEnergy, 65);
