@@ -633,117 +633,156 @@ window.StickFight = window.StickFight || {};
   }
 
   // ===== Character Tutorial System =====
-  const UNIVERSAL_MOVES = [
+  const UNIVERSAL_MOVES_CE = [
     {
-      title: 'Combate Físico & Kokusen',
+      title: 'Combate Físico, Agarrão & Kokusen',
       keys: ['F', 'G', 'H'],
-      desc: 'F (Soco), G (Chute) e H (Especial/Upper). Acertar golpes aumenta a chance de Kokusen (2.5x dano e -10% custo de CE acumulável até resetar).',
+      p2Keys: ['Num1', 'Num2', 'Num3'],
+      desc: 'F/Num1 (Soco), G/Num2 (Chute), H/Num3 (Upper). F+G (ou Num1+Num2) agarra. Acertar golpes aumenta a chance de Kokusen (2.5x dano e -10% custo de CE).',
       anim: 'melee',
     },
     {
-      title: 'Defesa, Esquiva & Reforço',
-      keys: ['Espaço', 'Shift', 'E'],
-      desc: 'Espaço defende de qualquer lado (+S abaixado). Shift dá Dash. E ativa Reforço Corporal (+35% dano / -35% dano recebido, só físico e Kokusen).',
+      title: 'Defesa, Esquiva & Reserva',
+      keys: ['Espaço', 'Shift', 'Q'],
+      p2Keys: ['Num9 / .', 'Num0', 'Num7'],
+      desc: 'Espaço/Num9 defende (+Baixo abaixa). Shift/Num0 dá Dash. Q/Num7 ativa Reserva de Energia para recuperação emergencial de CE.',
+      anim: 'guard',
+    },
+    {
+      title: 'Reforço Corporal',
+      keys: ['E'],
+      p2Keys: ['Num8'],
+      desc: 'Alterna Reforço Corporal (drena CE): +35% dano físico e -35% dano recebido, mas trava técnicas/domínio e só permite golpes físicos/Kokusen.',
+      anim: 'buff',
+      color: '#f59e0b',
+    },
+  ];
+
+  const UNIVERSAL_MOVES_TOJI = [
+    {
+      title: 'Combate Físico & Agarrão',
+      keys: ['F', 'G', 'H', 'F + G'],
+      p2Keys: ['Num1', 'Num2', 'Num3', 'Num1 + Num2'],
+      desc: 'F/Num1 (Soco), G/Num2 (Chute), H/Num3 (Upper) e F+G (Agarrão). Sem CE: não usa Reserva, Reforço ou Kokusen, mas tem +32% dano base e Stamina rápida.',
+      anim: 'melee',
+    },
+    {
+      title: 'Defesa & Imunidade de Restrição',
+      keys: ['Espaço', 'Shift'],
+      p2Keys: ['Num9 / .', 'Num0'],
+      desc: 'Espaço/Num9 defende (+Baixo abaixa). Shift/Num0 dá Dash. Imune a acertos garantidos de Domínios com CE e aos cortes normais do Santuário!',
       anim: 'guard',
     },
   ];
 
   const CHAR_TUTORIALS = {
     gogo: {
-      guide: 'Controle o espaço com Azul (atrai) e Vermelho (esmaga na parede). Expanda o Vazio Infinito para desacelerar o rival e use o Vazio Roxo para deixá-lo com 1 HP.',
+      guide: 'Controle o espaço com Azul (atrai) e Vermelho (esmaga na parede). Expanda o Vazio Infinito para desacelerar o rival e use Vazio Roxo para reduzir o HP dele a 1.',
       moves: [
-        { title: 'Bola Azul (Atração)', keys: ['R'], desc: 'Dispara esfera azul lenta que puxa o inimigo e viaja até colidir em algo.', anim: 'orb', color: '#38bdf8' },
-        { title: 'Vermelho (Repulsão)', keys: ['X', 'R'], desc: 'Segure Reversa + Técnica para disparar o Vermelho rápido e esmagar o alvo contra paredes/obstáculos.', anim: 'orb', color: '#ef4444' },
-        { title: 'Vazio Roxo (Ultimato 1x)', keys: ['S', 'R'], desc: 'Requer 60 CE (40 no Domínio). Esfera roxa infinita que destrói tudo à frente e deixa o rival com 1 HP.', anim: 'beam', color: '#a855f7' },
-        { title: 'Vazio Infinito (Domínio)', keys: ['D', 'C'], desc: 'Domínio fechado: prende quem está dentro e reduz a velocidade do alvo. Se tomar 30 de dano ou quebrarem por fora, entra em burnout.', anim: 'domain', color: '#38bdf8' },
+        { title: 'Bola Azul (Atração)', keys: ['R'], p2Keys: ['Num4'], desc: '24 CE. Dispara esfera azul lenta que puxa o oponente em sua direção e causa dano contínuo.', anim: 'pullOrb', color: '#38bdf8' },
+        { title: 'Vermelho (Repulsão)', keys: ['X', 'R'], p2Keys: ['Num5', 'Num4'], desc: '32 CE. Segure Reversa + Técnica para disparar o Vermelho rápido e esmagar o alvo contra a parede!', anim: 'pushOrb', color: '#ef4444' },
+        { title: 'Vazio Roxo (Ultimato 1x)', keys: ['S', 'R'], p2Keys: ['↓', 'Num4'], desc: 'Req 60 CE (40 no Vazio Infinito), 1x/round. Destrói obstáculos/projéteis no caminho e deixa o rival com 1 HP.', anim: 'hollowPurple', color: '#a855f7' },
+        { title: 'Vazio Infinito (Domínio)', keys: ['Frente', 'C'], p2Keys: ['Frente', 'Num6'], desc: '80 CE. Domínio fechado que reduz a velocidade do alvo. Quebra se você tomar 30 de dano ou quebrarem por fora.', anim: 'domain', color: '#38bdf8' },
+        { title: 'Cura (Reversa / RCT)', keys: ['X (segurar)'], p2Keys: ['Num5 (segurar)'], desc: 'Segure Reversa para curar HP (consome CE) ou remover Cérebro Cansado.', anim: 'buff', color: '#4ade80' },
+        { title: 'Domínio Simples', keys: ['C'], p2Keys: ['Num6'], desc: 'Alterna barreira anti-domínio (drena CE) para anular acertos garantidos.', anim: 'guard', color: '#c084fc' },
       ],
     },
     subuxa: {
-      guide: 'Pressione sem parar com cortes rápidos e Flecha de Fogo. Expanda o Santuário Malevolente (aberto) para aplicar cortes contínuos sem barreira física.',
+      guide: 'Pressione sem parar com Corte Foice e Flecha de Fogo. Expanda o Santuário Malevolente (aberto) para aplicar cortes contínuos e finalize com o Corte do Mundo.',
       moves: [
-        { title: 'Corte Foice', keys: ['R'], desc: 'Lança um corte preto e branco veloz para manter pressão à média distância.', anim: 'slash', color: '#fb7185' },
-        { title: 'Flecha de Fogo', keys: ['D', 'R'], desc: 'Carrega uma flecha flamejante poderosa com alto dano e knockback.', anim: 'beam', color: '#f97316' },
-        { title: 'Corte do Mundo (1x)', keys: ['S', 'R'], desc: 'Requer 60 CE. Corte preciso ao redor do alvo que deixa o oponente com 1 HP.', anim: 'slash', color: '#ffffff' },
-        { title: 'Santuário Malevolente', keys: ['D', 'C'], desc: 'Domínio ABERTO (880px): sem parede, mas aplica cortes automáticos a cada 1s (Toji é imune aos cortes normais).', anim: 'domain', color: '#fb7185' },
+        { title: 'Corte Foice', keys: ['R'], p2Keys: ['Num4'], desc: '12 CE. Dispara um corte veloz à frente para manter pressão à média distância.', anim: 'slash', color: '#fb7185' },
+        { title: 'Flecha de Fogo', keys: ['Frente', 'R'], p2Keys: ['Frente', 'Num4'], desc: '22 CE. Carrega e dispara uma flecha flamejante de longo alcance com alto dano e knockback.', anim: 'beam', color: '#f97316' },
+        { title: 'Corte do Mundo (1x)', keys: ['S', 'R'], p2Keys: ['↓', 'Num4'], desc: 'Req 60 CE (1x/round). Surge diretamente ao redor do oponente e reduz seu HP para 1.', anim: 'worldSlash', color: '#ffffff' },
+        { title: 'Santuário Malevolente', keys: ['Frente', 'C'], p2Keys: ['Frente', 'Num6'], desc: '80 CE. Domínio ABERTO (880px): aplica cortes a cada 1s (Toji é imune aos cortes normais). Quebra com 30 de dano.', anim: 'domain', color: '#fb7185' },
+        { title: 'Cura (Reversa / RCT)', keys: ['X (segurar)'], p2Keys: ['Num5 (segurar)'], desc: 'Segure Reversa para curar HP (consome CE) ou remover Cérebro Cansado.', anim: 'buff', color: '#4ade80' },
+        { title: 'Domínio Simples', keys: ['C'], p2Keys: ['Num6'], desc: 'Alterna barreira anti-domínio (drena CE) para anular acertos garantidos.', anim: 'guard', color: '#c084fc' },
       ],
     },
     itadori: {
-      guide: 'Brawler corpo-a-corpo com maior taxa de Black Flash (12%→75%). Pressione de perto, corte a cura rival com Golpe na Alma e finalize no Santuário da Alma.',
+      guide: 'Brawler corpo-a-corpo com maior taxa de Black Flash (12%→75%). Pressione de perto, reduza a cura rival com Golpe na Alma e domine no Santuário da Alma.',
       moves: [
-        { title: 'Punho Divergente', keys: ['R'], desc: 'Golpe físico que gera um 2º impacto amaldiçoado atrasado no oponente.', anim: 'melee', color: '#fb923c' },
-        { title: 'Golpe na Alma', keys: ['D', 'R'], desc: 'Golpe direto na alma que reduz a eficiência de cura do oponente em 50% por 4s.', anim: 'melee', color: '#f472b6' },
-        { title: 'Cura (RCT)', keys: ['X (segurar)'], desc: 'Segure Reversa por alguns instantes para curar HP ou remover Cérebro Cansado.', anim: 'buff', color: '#4ade80' },
-        { title: 'Santuário da Alma', keys: ['D', 'C'], desc: 'Domínio fechado que intensifica seus golpes físicos e aplica ferimento na alma.', anim: 'domain', color: '#fb923c' },
+        { title: 'Punho Divergente', keys: ['R'], p2Keys: ['Num4'], desc: '12 CE. Golpe físico (6 HP) que gera um 2º impacto amaldiçoado atrasado (4 HP) no oponente.', anim: 'melee', color: '#fb923c' },
+        { title: 'Golpe na Alma', keys: ['Frente', 'R'], p2Keys: ['Frente', 'Num4'], desc: '22 CE. Golpe direto na alma (10 HP) que reduz a eficiência de cura do oponente em 50% por 4s.', anim: 'melee', color: '#f472b6' },
+        { title: 'Santuário da Alma', keys: ['Frente', 'C'], p2Keys: ['Frente', 'Num6'], desc: '80 CE. Domínio fechado que intensifica seus golpes físicos e aplica ferimento na alma.', anim: 'domain', color: '#fb923c' },
+        { title: 'Cura (Reversa / RCT)', keys: ['X (segurar)'], p2Keys: ['Num5 (segurar)'], desc: 'Segure Reversa para curar HP (consome CE) ou remover Cérebro Cansado.', anim: 'buff', color: '#4ade80' },
+        { title: 'Domínio Simples', keys: ['C'], p2Keys: ['Num6'], desc: 'Alterna barreira anti-domínio (drena CE) para anular acertos garantidos.', anim: 'guard', color: '#c084fc' },
       ],
     },
     todo: {
-      guide: 'Engane e desoriente o oponente com Boogie Woogie! Ao trocar de lado, o rival fica travado olhando para o lado errado — use para punir pelas costas.',
+      guide: 'Desoriente o oponente com Boogie Woogie! Ao trocar de lado, o rival fica travado olhando para o lado errado — use para punir pelas costas.',
       moves: [
-        { title: 'Boogie Woogie', keys: ['R'], desc: 'Troca de posição com o inimigo de qualquer distância e trava a direção dele por 40 frames!', anim: 'swap', color: '#a78bfa' },
-        { title: 'Pedra Imbuída', keys: ['D', 'R'], desc: 'Arremessa uma pedra amaldiçoada na arena para usar como âncora de troca.', anim: 'orb', color: '#a78bfa' },
-        { title: 'Troca com Pedra', keys: ['S', 'R'], desc: 'Troca de lugar com a pedra ativa para escapar de cantos ou cruzar por trás do rival.', anim: 'swap', color: '#34d399' },
-        { title: 'Palma Falsa / Dom. Simples', keys: ['A', 'R', 'C'], desc: '←+R finta uma palma sem custo. C ativa Domínio Simples para anular acerto garantido.', anim: 'guard', color: '#c084fc' },
+        { title: 'Boogie Woogie', keys: ['R'], p2Keys: ['Num4'], desc: '10 CE. Bate palmas, troca de posição com o inimigo de qualquer distância e trava a direção dele por 40 frames!', anim: 'swap', color: '#a78bfa' },
+        { title: 'Pedra Imbuída', keys: ['Frente', 'R'], p2Keys: ['Frente', 'Num4'], desc: '8 CE. Arremessa uma pedra amaldiçoada na arena para usar como âncora de troca.', anim: 'pushOrb', color: '#a78bfa' },
+        { title: 'Troca com Pedra', keys: ['S', 'R'], p2Keys: ['↓', 'Num4'], desc: '8 CE. Troca instantaneamente de lugar com a pedra ativa para escapar de cantos ou cruzar por trás do rival.', anim: 'swap', color: '#34d399' },
+        { title: 'Palma Falsa', keys: ['Trás', 'R'], p2Keys: ['Trás', 'Num4'], desc: '0 CE. Finta uma palma sem trocar de posição para enganar o oponente.', anim: 'buff', color: '#c084fc' },
+        { title: 'Domínio Simples', keys: ['C'], p2Keys: ['Num6'], desc: 'Alterna barreira anti-domínio (drena CE) para anular acerto garantido de expansões.', anim: 'guard', color: '#c084fc' },
       ],
     },
     megumi: {
-      guide: 'Invoque Shikigamis conforme sua postura! Use o Lobo para pressionar, a Coruja no ar (cuidado com o raio!) e o Touro abaixado como aposta mortal.',
+      guide: 'Invoque Shikigamis conforme sua postura! Use o Lobo em pé, a Coruja no ar (cuidado com o raio!) e o Touro abaixado como aposta mortal.',
       moves: [
-        { title: 'Lobo das Sombras (Em pé)', keys: ['R'], desc: '36 CE. O lobo nasce atrás do Megumi, pula por cima da cabeça dele e ataca o inimigo.', anim: 'summon', color: '#10b981' },
-        { title: 'Coruja Vermelha (No ar)', keys: ['W', 'R'], desc: '40 CE. Voa acima do alvo e solta um raio vertical (você também toma se ficar embaixo!).', anim: 'discharge', color: '#ef4444' },
-        { title: 'Touro Perfurante (Abaixado)', keys: ['S', 'R'], desc: '48 CE. Avisa 1s antes e atravessa a arena dando HITKILL em quem tocar (até você!).', anim: 'summon', color: '#dc2626' },
-        { title: 'Jardim das Sombras', keys: ['D', 'C'], desc: 'Expansão incompleta aberta que reduz custo de invocações e permite até 4 simultâneas.', anim: 'domain', color: '#10b981' },
+        { title: 'Lobo das Sombras (Em pé)', keys: ['R'], p2Keys: ['Num4'], desc: '36 CE. O lobo nasce atrás do Megumi, salta por cima da cabeça dele e avança contra o inimigo.', anim: 'wolfJump', color: '#10b981' },
+        { title: 'Coruja Vermelha (No ar)', keys: ['W (no ar)', 'R'], p2Keys: ['↑ (no ar)', 'Num4'], desc: '40 CE. Voa acima do alvo, para e solta um raio vertical (você também toma se ficar embaixo!).', anim: 'owlLightning', color: '#ef4444' },
+        { title: 'Touro Perfurante (Abaixado)', keys: ['S', 'R'], p2Keys: ['↓', 'Num4'], desc: '48 CE. Avisa 1s antes e atravessa a arena dando HITKILL em quem tocar (até você!).', anim: 'bullWarn', color: '#dc2626' },
+        { title: 'Jardim das Sombras', keys: ['Frente', 'C'], p2Keys: ['Frente', 'Num6'], desc: '80 CE. Expansão incompleta aberta que reduz custo de invocações e permite até 4 simultâneas.', anim: 'domain', color: '#10b981' },
       ],
     },
     kashimo: {
       guide: 'Acumule 5 cargas elétricas no rival com golpes físicos e então libere a Descarga Elétrica! Guarde Besta Mítica Âmbar para finalizar o round em até 15s.',
       moves: [
-        { title: 'Descarga Elétrica', keys: ['R'], desc: 'Requer 5 cargas no inimigo e 22 CE. Dispara raio certeiro de 24 HP (alcance 65% da arena).', anim: 'discharge', color: '#22d3ee' },
-        { title: 'Investida Eletrificada', keys: ['D', 'R'], desc: '16 CE. Avanço rápido com golpe que aplica carga elétrica ao acertar.', anim: 'melee', color: '#22d3ee' },
-        { title: 'Bastão / Arco Elétrico', keys: ['A', 'R'], desc: '10 CE posiciona 1 bastão (8s). Pressionar ←+R de novo cria arco elétrico de 12 HP entre vocês.', anim: 'staff', color: '#67e8f9' },
-        { title: 'Besta Mítica Âmbar / Cesto', keys: ['S', 'R', 'C'], desc: '↓+R transforma por 15s (+25% dano, +20% vel, -2 HP/s, colapso no fim). C ativa Cesto de Vime.', anim: 'amber', color: '#22d3ee' },
+        { title: 'Descarga Elétrica', keys: ['R'], p2Keys: ['Num4'], desc: 'Req 5 cargas no inimigo + 22 CE. Dispara raio certeiro de 24 HP (alcance 65% da arena). Bloqueios não geram cargas.', anim: 'discharge', color: '#22d3ee' },
+        { title: 'Investida Eletrificada', keys: ['Frente', 'R'], p2Keys: ['Frente', 'Num4'], desc: '16 CE. Avanço rápido com golpe que aplica 1 carga elétrica ao acertar.', anim: 'melee', color: '#22d3ee' },
+        { title: 'Bastão / Arco Elétrico', keys: ['Trás', 'R'], p2Keys: ['Trás', 'Num4'], desc: '10 CE posiciona 1 bastão (8s). Pressionar Trás+Técnica de novo (16 CE) cria arco elétrico de 12 HP entre vocês.', anim: 'staff', color: '#67e8f9' },
+        { title: 'Besta Mítica Âmbar (1x)', keys: ['S', 'R'], p2Keys: ['↓', 'Num4'], desc: 'Req 60 CE (-45 CE). Transforma por 15s (+25% dano, +20% vel, -2 HP/s). Colapsa ao fim dos 15s se não vencer!', anim: 'amber', color: '#22d3ee' },
+        { title: 'Cesto de Vime Oco', keys: ['C'], p2Keys: ['Num6'], desc: 'Substitui o Domínio Simples: anula acerto garantido de expansões enquanto mantido (drena CE).', anim: 'guard', color: '#22d3ee' },
       ],
     },
     choso: {
       guide: 'Prepare o campo com até 3 esferas de Convergência, exploda-as com Supernova no timing certo e puna saltos/recuos com Sangue Perfurante venenoso.',
       moves: [
-        { title: 'Sangue Perfurante', keys: ['R'], desc: '26 CE. Feixe fino e muito rápido (80% da arena) que aplica veneno (4 HP em 4s).', anim: 'beam', color: '#dc2626' },
-        { title: 'Convergência', keys: ['D', 'R'], desc: '12 CE. Cria até 3 esferas de sangue comprimido à frente para controle territorial.', anim: 'orb', color: '#b91c1c' },
-        { title: 'Supernova', keys: ['S', 'R'], desc: '8 CE. Avisa por 12f e detona todas as esferas (100% / 60% / 35% de dano + veneno).', anim: 'discharge', color: '#ef4444' },
-        { title: 'Escama Vermelha', keys: ['A', 'R'], desc: '20 CE. Fortalecimento de sangue por 5s (+15% dano físico e velocidade, 10s cooldown).', anim: 'buff', color: '#dc2626' },
+        { title: 'Sangue Perfurante', keys: ['R'], p2Keys: ['Num4'], desc: '26 CE. Feixe fino e muito rápido (80% da arena, 15 HP) que aplica veneno (4 HP em 4s).', anim: 'beam', color: '#dc2626' },
+        { title: 'Convergência', keys: ['Frente', 'R'], p2Keys: ['Frente', 'Num4'], desc: '12 CE. Cria até 3 esferas de sangue comprimido à frente para controle territorial.', anim: 'pushOrb', color: '#b91c1c' },
+        { title: 'Supernova', keys: ['S', 'R'], p2Keys: ['↓', 'Num4'], desc: '8 CE. Avisa por 12f e detona todas as esferas (100% / 60% / 35% de dano + veneno).', anim: 'discharge', color: '#ef4444' },
+        { title: 'Escama Vermelha', keys: ['Trás', 'R'], p2Keys: ['Trás', 'Num4'], desc: '20 CE. Fortalecimento de sangue por 5s (+15% dano físico e velocidade, 10s cooldown).', anim: 'buff', color: '#dc2626' },
+        { title: 'Cura (Reversa / RCT)', keys: ['X (segurar)'], p2Keys: ['Num5 (segurar)'], desc: 'Segure Reversa para curar HP (consome CE) ou remover Cérebro Cansado.', anim: 'buff', color: '#4ade80' },
+        { title: 'Domínio Simples', keys: ['C'], p2Keys: ['Num6'], desc: 'Alterna barreira anti-domínio (drena CE) para anular acertos garantidos.', anim: 'guard', color: '#c084fc' },
       ],
     },
     higuruma: {
       guide: 'Controle a média distância com o Martelo do Juiz, contra-ataque com a Postura e abra o Tribunal para confiscar a técnica rival ou conquistar a Espada do Carrasco.',
       moves: [
-        { title: 'Martelada & Martelo Ampliado', keys: ['R', 'D', 'R'], desc: 'R (12 CE, 10 HP) médio alcance; →+R (24 CE, 17 HP) amplia o martelo com forte knockback.', anim: 'gavel', color: '#eab308' },
-        { title: 'Postura do Juiz', keys: ['A', 'R'], desc: '8 CE. Postura de 24f que anula 1 golpe físico convencional se usada no timing exato.', anim: 'guard', color: '#eab308' },
-        { title: 'Sentença Mortal (1x)', keys: ['D', 'C'], desc: 'Suspende a luta (4s) e julga evidências: Absolvição, Confisco (5s sem técnica) ou Pena de Morte.', anim: 'judgment', color: '#facc15' },
-        { title: 'Espada do Carrasco', keys: ['S', 'R'], desc: 'Disponível só após Pena de Morte (6s, 1 tentativa). Corte pesado de 62 HP!', anim: 'gavel', color: '#facc15' },
+        { title: 'Martelada', keys: ['R'], p2Keys: ['Num4'], desc: '12 CE. Golpe de martelo de médio alcance (10 HP).', anim: 'gavel', color: '#eab308' },
+        { title: 'Martelo Ampliado', keys: ['Frente', 'R'], p2Keys: ['Frente', 'Num4'], desc: '24 CE. Amplia o martelo causando 17 HP e forte knockback.', anim: 'gavel', color: '#facc15' },
+        { title: 'Postura do Juiz', keys: ['Trás', 'R'], p2Keys: ['Trás', 'Num4'], desc: '8 CE. Postura de 24f que anula 1 golpe físico convencional se usada no timing exato.', anim: 'guard', color: '#eab308' },
+        { title: 'Sentença Mortal (1x)', keys: ['Frente', 'C'], p2Keys: ['Frente', 'Num6'], desc: '80 CE. Suspende a luta (4s) e julga evidências: Absolvição, Confisco (5s sem técnica) ou Pena de Morte.', anim: 'judgment', color: '#facc15' },
+        { title: 'Espada do Carrasco', keys: ['S', 'R'], p2Keys: ['↓', 'Num4'], desc: 'Disponível só após Pena de Morte (6s, 1 tentativa). Corte pesado de 62 HP!', anim: 'gavel', color: '#facc15' },
+        { title: 'Amplificação de Domínio', keys: ['C'], p2Keys: ['Num6'], desc: 'Alterna Amplificação (drena CE) para anular acertos garantidos de expansões.', anim: 'guard', color: '#eab308' },
       ],
     },
     hakari: {
       guide: 'Jogue seguro até juntar 85 CE para expandir a Aposta Mortal Ociosa. Acerte golpes dentro dela para subir a chance do Jackpot e dominar com ER infinita!',
       moves: [
-        { title: 'Bola de Pachinko', keys: ['R'], desc: '10 CE. Projétil rápido (6 HP) para interromper avanços e preparar entradas.', anim: 'orb', color: '#22c55e' },
-        { title: 'Portas do Trem', keys: ['D', 'R'], desc: '18 CE. Invoca portas à frente que fecham causando 8 HP e stun.', anim: 'doors', color: '#4ade80' },
-        { title: 'Energia Áspera', keys: ['A', 'R'], desc: '12 CE. Aumenta o dano físico em 15% por 4s.', anim: 'buff', color: '#22c55e' },
-        { title: 'Aposta Mortal → Jackpot', keys: ['D', 'C'], desc: '85 req / 80 CE. 5 sorteios (20%→40% +5%/hit). No Jackpot: 10s com 100 CE e +30 HP/s automático!', anim: 'domain', color: '#22c55e' },
+        { title: 'Bola de Pachinko', keys: ['R'], p2Keys: ['Num4'], desc: '10 CE. Projétil rápido (6 HP) para interromper avanços e preparar entradas.', anim: 'pushOrb', color: '#22c55e' },
+        { title: 'Portas do Trem', keys: ['Frente', 'R'], p2Keys: ['Frente', 'Num4'], desc: '18 CE. Invoca portas à frente que fecham causando 8 HP e stun.', anim: 'doors', color: '#4ade80' },
+        { title: 'Energia Áspera', keys: ['Trás', 'R'], p2Keys: ['Trás', 'Num4'], desc: '12 CE. Aumenta o dano físico em 15% por 4s.', anim: 'buff', color: '#22c55e' },
+        { title: 'Aposta Mortal → Jackpot', keys: ['Frente', 'C'], p2Keys: ['Frente', 'Num6'], desc: '85 req / 80 CE. 5 sorteios (20%→40% +5%/hit). No Jackpot: 10s com 100 CE contínua e +30 HP/s automático!', anim: 'jackpot', color: '#22c55e' },
       ],
     },
     toji: {
       guide: 'Sem Energia Amaldiçoada: use sua velocidade e força brutas (+32% dano), anule projéteis com a Lança, corte curas com a Katana e ignore acertos garantidos de CE!',
       moves: [
-        { title: 'Lança Invertida do Céu', keys: ['R'], desc: '14% Stamina (16 HP). Anula projéteis amaldiçoados que tocarem a hitbox da lança.', anim: 'spear', color: '#cbd5e1' },
-        { title: 'Katana Divisora de Almas', keys: ['D', 'R'], desc: '20% Stamina (22 HP). Reduz a cura do adversário em 60% por 5 segundos.', anim: 'gavel', color: '#94a3b8' },
-        { title: 'Corrente de Mil Milhas', keys: ['A', 'R'], desc: '16% Stamina (14 HP). Ataque de longo alcance que puxa o oponente para perto.', anim: 'chain', color: '#e2e8f0' },
-        { title: 'Caçador de Feiticeiros (1x)', keys: ['S', 'R'], desc: 'Req 65% Stamina. Investida rápida de 48 HP que continua apenas se o 1º golpe acertar!', anim: 'melee', color: '#f97316' },
+        { title: 'Lança Invertida do Céu', keys: ['R'], p2Keys: ['Num4'], desc: '14% Stamina (16 HP). Anula projéteis amaldiçoados que tocarem a hitbox da lança.', anim: 'spear', color: '#cbd5e1' },
+        { title: 'Katana Divisora de Almas', keys: ['Frente', 'R'], p2Keys: ['Frente', 'Num4'], desc: '20% Stamina (22 HP). Reduz a cura do adversário em 60% por 5 segundos.', anim: 'gavel', color: '#94a3b8' },
+        { title: 'Corrente de Mil Milhas', keys: ['Trás', 'R'], p2Keys: ['Trás', 'Num4'], desc: '16% Stamina (14 HP). Ataque de longo alcance que puxa o oponente para perto.', anim: 'chain', color: '#e2e8f0' },
+        { title: 'Caçador de Feiticeiros (1x)', keys: ['S', 'R'], p2Keys: ['↓', 'Num4'], desc: 'Req 65% Stamina. Investida rápida de 48 HP que continua apenas se o 1º golpe acertar!', anim: 'sorcererKiller', color: '#f97316' },
       ],
     },
   };
 
   function getTutorialMoves(charId) {
     const entry = CHAR_TUTORIALS[charId] || CHAR_TUTORIALS.gogo;
-    return [...entry.moves, ...UNIVERSAL_MOVES];
+    const universals = charId === 'toji' ? UNIVERSAL_MOVES_TOJI : UNIVERSAL_MOVES_CE;
+    return [...entry.moves, ...universals];
   }
 
   function renderTutorialPanel() {
@@ -778,7 +817,10 @@ window.StickFight = window.StickFight || {};
 
     const active = moves[tutMoveIdx];
     ui.tutCaption.textContent = active.desc;
-    ui.tutKeysBar.innerHTML = '<span>Teclas (P1):</span> ' + active.keys.map((k) => `<span class="tut-key" data-tut-key>${k}</span>`).join('<span>+</span>');
+    const p1Html = active.keys.map((k) => `<span class="tut-key" data-tut-key>${k}</span>`).join('<span>+</span>');
+    const p2Keys = active.p2Keys || active.keys;
+    const p2Html = p2Keys.map((k) => `<span class="tut-key" data-tut-key>${k}</span>`).join('<span>+</span>');
+    ui.tutKeysBar.innerHTML = `<span>P1:</span> ${p1Html} <span style="margin-left:10px;opacity:0.75">| P2:</span> ${p2Html}`;
   }
 
   function openTutorial(charId) {
@@ -809,8 +851,8 @@ window.StickFight = window.StickFight || {};
     const tctx = canvasEl.getContext('2d');
     const w = canvasEl.width;
     const h = canvasEl.height;
-    const cycle = (nowMs * 0.001) % 2.4; // 2.4s loop per demonstration
-    const phase = cycle / 2.4; // 0..1
+    const cycle = (nowMs * 0.001) % 2.6; // 2.6s loop per demonstration
+    const phase = cycle / 2.6; // 0..1
     const c = SF.Characters.getCharacter(tutCharId);
     const moves = getTutorialMoves(tutCharId);
     const mv = moves[tutMoveIdx] || moves[0];
@@ -836,8 +878,8 @@ window.StickFight = window.StickFight || {};
     tctx.lineTo(w, groundY);
     tctx.stroke();
 
-    // Domain background during domain/judgment anim
-    if ((mv.anim === 'domain' || mv.anim === 'judgment') && phase > 0.25) {
+    // Domain / Judgment / Jackpot background
+    if ((mv.anim === 'domain' || mv.anim === 'judgment' || mv.anim === 'jackpot') && phase > 0.22) {
       tctx.save();
       tctx.fillStyle = `${effColor}24`;
       tctx.fillRect(0, 0, w, groundY);
@@ -867,6 +909,22 @@ window.StickFight = window.StickFight || {};
         p2Pose = L.hitstun;
         p2X = 325 + ((phase - 0.4) / 0.32) * 26;
       }
+    } else if (mv.anim === 'sorcererKiller') {
+      if (phase < 0.22) p1Pose = SF.Poses.lerpPose(L.idle, L.heavyStraightWindup, phase / 0.22);
+      else if (phase < 0.45) {
+        p1Pose = L.heavyStraightActive;
+        p1X = 115 + ((phase - 0.22) / 0.23) * 155;
+        if (phase >= 0.36) p2Pose = L.hitstun;
+      } else if (phase < 0.72) {
+        // 1st hit connected -> follow-up uppercut!
+        p1X = 270;
+        p1Pose = L.upperActive || L.heavyStraightActive;
+        p2X = 335;
+        p2Y = groundY - Math.sin(((phase - 0.45) / 0.27) * Math.PI) * 44;
+        p2Pose = L.hitstun;
+      } else {
+        p1Pose = SF.Poses.lerpPose(L.heavyStraightActive, L.idle, (phase - 0.72) / 0.28);
+      }
     } else if (mv.anim === 'guard') {
       p1Pose = phase >= 0.15 && phase <= 0.65 ? L.blockStand : L.idle;
       p2Pose = phase >= 0.2 && phase <= 0.5 ? L.jabActive : L.idle;
@@ -884,6 +942,44 @@ window.StickFight = window.StickFight || {};
         p2X = 325 - ((phase - 0.35) / 0.4) * 110;
         p2Pose = L.hitstun;
       }
+    } else if (mv.anim === 'owlLightning') {
+      // Megumi jumps into the air to cast Red Owl
+      if (phase < 0.25) {
+        p1Y = groundY - (phase / 0.25) * 48;
+        p1Pose = L.domainSign;
+      } else if (phase < 0.55) {
+        p1Y = groundY - 48;
+        p1Pose = L.castPose;
+      } else {
+        p1Y = groundY - Math.max(0, 1 - (phase - 0.55) / 0.25) * 48;
+      }
+      if (phase >= 0.58 && phase <= 0.82) p2Pose = L.hitstun;
+    } else if (mv.anim === 'bullWarn') {
+      // Megumi crouches to summon Piercing Bull
+      p1Pose = phase < 0.4 ? L.crouch : L.idle;
+      if (phase >= 0.62 && phase <= 0.88) {
+        p2Pose = L.hitstun;
+        p2Y = groundY - Math.sin(((phase - 0.62) / 0.26) * Math.PI) * 38;
+      }
+    } else if (mv.anim === 'pullOrb') {
+      if (phase < 0.28) p1Pose = SF.Poses.lerpPose(L.idle, L.domainSign, phase / 0.28);
+      else if (phase < 0.65) p1Pose = L.castPose;
+      if (phase >= 0.4 && phase <= 0.82) {
+        const orbX = 148 + ((phase - 0.28) / 0.52) * 90;
+        p2X = Math.max(orbX + 26, 325 - ((phase - 0.4) / 0.42) * 85);
+        p2Pose = L.hitstun;
+      }
+    } else if (mv.anim === 'pushOrb') {
+      if (phase < 0.28) p1Pose = SF.Poses.lerpPose(L.idle, L.domainSign, phase / 0.28);
+      else if (phase < 0.62) p1Pose = L.castPose;
+      if (phase >= 0.52 && phase <= 0.86) {
+        p2X = Math.min(w - 30, 325 + ((phase - 0.52) / 0.34) * 90);
+        p2Pose = L.hitstun;
+      }
+    } else if (mv.anim === 'worldSlash' || mv.anim === 'hollowPurple') {
+      if (phase < 0.28) p1Pose = SF.Poses.lerpPose(L.idle, L.domainSign, phase / 0.28);
+      else if (phase < 0.62) p1Pose = L.castPose;
+      if (phase >= 0.52 && phase <= 0.85) p2Pose = L.hitstun;
     } else {
       if (phase < 0.28) p1Pose = SF.Poses.lerpPose(L.idle, L.domainSign, phase / 0.28);
       else if (phase < 0.62) p1Pose = L.castPose;
@@ -900,7 +996,79 @@ window.StickFight = window.StickFight || {};
 
     // Draw Animation Projectile / Effect
     tctx.save();
-    if ((mv.anim === 'orb' || mv.anim === 'beam' || mv.anim === 'slash') && phase >= 0.28 && phase <= 0.78) {
+    if (mv.anim === 'pullOrb' && phase >= 0.28 && phase <= 0.85) {
+      const prog = (phase - 0.28) / 0.57;
+      const px = 148 + prog * 95;
+      const py = groundY - 68;
+      tctx.fillStyle = effColor;
+      tctx.shadowColor = effColor;
+      tctx.shadowBlur = 16;
+      tctx.beginPath();
+      tctx.arc(px, py, 16, 0, Math.PI * 2);
+      tctx.fill();
+      // Pull rings
+      tctx.strokeStyle = '#bae6fd';
+      tctx.lineWidth = 2;
+      tctx.beginPath();
+      tctx.arc(px, py, 28 - (prog * 14) % 14, 0, Math.PI * 2);
+      tctx.stroke();
+    } else if (mv.anim === 'pushOrb' && phase >= 0.28 && phase <= 0.85) {
+      const prog = (phase - 0.28) / 0.57;
+      const px = 148 + prog * 195;
+      const py = groundY - 70;
+      tctx.fillStyle = effColor;
+      tctx.shadowColor = effColor;
+      tctx.shadowBlur = 16;
+      tctx.beginPath();
+      tctx.arc(px, py, 14, 0, Math.PI * 2);
+      tctx.fill();
+      if (phase >= 0.65) {
+        // Wall impact flash on right border
+        tctx.strokeStyle = '#fca5a5';
+        tctx.lineWidth = 4;
+        tctx.beginPath();
+        tctx.moveTo(w - 14, groundY - 120);
+        tctx.lineTo(w - 14, groundY);
+        tctx.stroke();
+      }
+    } else if (mv.anim === 'hollowPurple') {
+      // Obstacle between Gogo and opponent gets obliterated!
+      const obsX = 235;
+      if (phase < 0.5) {
+        tctx.fillStyle = '#475569';
+        tctx.strokeStyle = '#94a3b8';
+        tctx.lineWidth = 2;
+        tctx.fillRect(obsX - 14, groundY - 46, 28, 46);
+        tctx.strokeRect(obsX - 14, groundY - 46, 28, 46);
+      }
+      if (phase >= 0.28 && phase <= 0.85) {
+        const prog = (phase - 0.28) / 0.57;
+        const px = 145 + prog * 235;
+        const py = groundY - 68;
+        tctx.fillStyle = effColor;
+        tctx.shadowColor = effColor;
+        tctx.shadowBlur = 22;
+        tctx.beginPath();
+        tctx.arc(px, py, 26, 0, Math.PI * 2);
+        tctx.fill();
+        tctx.fillStyle = '#f5d0fe';
+        tctx.beginPath();
+        tctx.arc(px, py, 12, 0, Math.PI * 2);
+        tctx.fill();
+      }
+    } else if (mv.anim === 'worldSlash' && phase >= 0.42 && phase <= 0.82) {
+      // Appears right at the target (ignores distance!)
+      tctx.strokeStyle = '#ffffff';
+      tctx.shadowColor = '#fb7185';
+      tctx.shadowBlur = 16;
+      tctx.lineWidth = 6;
+      tctx.beginPath();
+      tctx.moveTo(p2X - 38, groundY - 108);
+      tctx.lineTo(p2X + 38, groundY - 12);
+      tctx.moveTo(p2X + 36, groundY - 105);
+      tctx.lineTo(p2X - 36, groundY - 18);
+      tctx.stroke();
+    } else if ((mv.anim === 'beam' || mv.anim === 'slash') && phase >= 0.28 && phase <= 0.78) {
       const prog = (phase - 0.28) / 0.5;
       const px = 148 + prog * 185;
       const py = groundY - 70;
@@ -908,17 +1076,92 @@ window.StickFight = window.StickFight || {};
       tctx.shadowColor = effColor;
       tctx.shadowBlur = 14;
       if (mv.anim === 'beam') {
-        tctx.fillRect(140, py - 10, prog * 230, 20);
-      } else if (mv.anim === 'slash') {
+        tctx.fillRect(140, py - 8, prog * 230, 16);
+      } else {
         tctx.strokeStyle = effColor;
         tctx.lineWidth = 5;
         tctx.beginPath();
         tctx.arc(px, py, 22, -0.9, 0.9);
         tctx.stroke();
-      } else {
+      }
+    } else if (mv.anim === 'wolfJump' && phase >= 0.25 && phase <= 0.86) {
+      const prog = (phase - 0.25) / 0.61;
+      // Spawns behind Megumi (x=72), leaps in an arc OVER his head (x=115), lands and lunges at p2X
+      const wx = 72 + prog * 245;
+      const arc = prog < 0.45 ? Math.sin((prog / 0.45) * Math.PI) * 95 : 0;
+      const wy = groundY - 18 - arc;
+      tctx.fillStyle = effColor;
+      tctx.beginPath();
+      tctx.ellipse(wx, wy, 20, 12, 0, 0, Math.PI * 2);
+      tctx.fill();
+      tctx.fillStyle = '#0f172a';
+      tctx.fillRect(wx + 8, wy - 6, 8, 5);
+    } else if (mv.anim === 'owlLightning' && phase >= 0.25 && phase <= 0.88) {
+      const prog = (phase - 0.25) / 0.63;
+      const ox = prog < 0.45 ? 115 + (prog / 0.45) * (p2X - 115) : p2X;
+      const oy = 42;
+      tctx.fillStyle = effColor;
+      tctx.beginPath();
+      tctx.ellipse(ox, oy, 22, 12, 0, 0, Math.PI * 2);
+      tctx.fill();
+      if (prog >= 0.5 && prog <= 0.9) {
+        tctx.strokeStyle = '#fde047';
+        tctx.shadowColor = '#ef4444';
+        tctx.shadowBlur = 14;
+        tctx.lineWidth = 5;
         tctx.beginPath();
-        tctx.arc(px, py, 14, 0, Math.PI * 2);
+        tctx.moveTo(ox, oy + 12);
+        tctx.lineTo(ox - 10, 105);
+        tctx.lineTo(ox + 10, 145);
+        tctx.lineTo(ox, groundY);
+        tctx.stroke();
+      }
+    } else if (mv.anim === 'bullWarn') {
+      if (phase >= 0.15 && phase < 0.52) {
+        // 1s telegraph + red dashed line
+        tctx.strokeStyle = 'rgba(239, 68, 68, 0.85)';
+        tctx.setLineDash([8, 6]);
+        tctx.lineWidth = 3;
+        tctx.beginPath();
+        tctx.moveTo(15, groundY - 28);
+        tctx.lineTo(w - 15, groundY - 28);
+        tctx.stroke();
+        tctx.setLineDash([]);
+        tctx.fillStyle = '#fca5a5';
+        tctx.font = 'bold 12px Inter, sans-serif';
+        tctx.textAlign = 'center';
+        tctx.fillText('O touro celestial está vindo!', w * 0.5, 48);
+      } else if (phase >= 0.52 && phase <= 0.88) {
+        const bx = -20 + ((phase - 0.52) / 0.36) * (w + 60);
+        tctx.fillStyle = '#dc2626';
+        tctx.beginPath();
+        tctx.ellipse(bx, groundY - 26, 34, 18, 0, 0, Math.PI * 2);
         tctx.fill();
+      }
+    } else if (mv.anim === 'judgment' && phase >= 0.25) {
+      tctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+      tctx.strokeStyle = '#facc15';
+      tctx.lineWidth = 2;
+      tctx.fillRect(w * 0.5 - 125, 28, 250, 56);
+      tctx.strokeRect(w * 0.5 - 125, 28, 250, 56);
+      tctx.fillStyle = '#fde047';
+      tctx.font = 'bold 12px Inter, sans-serif';
+      tctx.textAlign = 'center';
+      tctx.fillText('JULGAMENTO: CONFISCO / PENA DE MORTE', w * 0.5, 52);
+      tctx.fillStyle = '#e2e8f0';
+      tctx.font = '11px Inter, sans-serif';
+      tctx.fillText('Apresente provas: F / G / H', w * 0.5, 72);
+    } else if (mv.anim === 'jackpot' && phase >= 0.28) {
+      tctx.fillStyle = '#4ade80';
+      tctx.font = 'bold 16px Inter, sans-serif';
+      tctx.textAlign = 'center';
+      tctx.fillText(phase < 0.55 ? 'SORTEANDO JACKPOT...' : 'JACKPOT! 100 CE + 30 HP/s', w * 0.5, 46);
+      if (phase >= 0.55) {
+        tctx.strokeStyle = '#22c55e';
+        tctx.lineWidth = 3;
+        tctx.beginPath();
+        tctx.ellipse(p1X, groundY - 62, 32, 56, 0, 0, Math.PI * 2);
+        tctx.stroke();
       }
     } else if (mv.anim === 'discharge' && phase >= 0.3 && phase <= 0.75) {
       tctx.strokeStyle = effColor;
@@ -967,12 +1210,6 @@ window.StickFight = window.StickFight || {};
       tctx.beginPath();
       tctx.ellipse(p1X, groundY - 62, 30, 54, 0, 0, Math.PI * 2);
       tctx.stroke();
-    } else if (mv.anim === 'summon' && phase >= 0.3 && phase <= 0.85) {
-      const sx = 150 + ((phase - 0.3) / 0.55) * 190;
-      tctx.fillStyle = effColor;
-      tctx.beginPath();
-      tctx.ellipse(sx, groundY - 20, 26, 14, 0, 0, Math.PI * 2);
-      tctx.fill();
     }
     tctx.restore();
   }
