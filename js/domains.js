@@ -7,7 +7,7 @@ window.StickFight = window.StickFight || {};
   const DOMAIN_TECH_DAMAGE_MULT = 1.2; // +20% technique power inside own Domain!
   const CLOSED_BARRIER_RADIUS = 470;
   const OPEN_DOMAIN_RADIUS = 780;
-  const OPEN_SHRINE_RADIUS = 1040; // Massive 2080px Open Malevolent Shrine!
+  const OPEN_SHRINE_RADIUS = 860; // Massive 1720px Open Malevolent Shrine (larger than normal, clearly escapable!)
 
   // Deterministic visuals across the expanded 2600px arena
   const COSMOS_STARS = Array.from({ length: 140 }, (_, i) => ({
