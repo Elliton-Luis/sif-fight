@@ -33,7 +33,6 @@ window.StickFight = window.StickFight || {};
   const BODY_REINFORCE_DRAIN = 0.08;   // ~4.8 CE/s continuous drain while Body Reinforcement is active
   const BODY_REINFORCE_DMG_MULT = 1.35; // +35% physical damage
   const BODY_REINFORCE_DEF_MULT = 0.65; // -35% incoming damage
-  const BOOGIE_MAX_RANGE = 550;        // Half arena width
 
   class Fighter {
     constructor(config) {
@@ -410,12 +409,6 @@ window.StickFight = window.StickFight || {};
           if (move.utilityType === 'boogieSwapStone') {
             if (!projectiles || !projectiles.getActiveStone(this)) {
               fx.spawnText(this.x, this.y - 134, 'SEM PEDRA ATIVA!', '#a78bfa');
-              return false;
-            }
-          }
-          if (move.utilityType === 'boogieSwapEnemy' && opponent) {
-            if (Math.abs(opponent.x - this.x) > BOOGIE_MAX_RANGE) {
-              fx.spawnText(this.x, this.y - 134, 'FORA DE ALCANCE!', '#a78bfa');
               return false;
             }
           }
@@ -1013,7 +1006,6 @@ window.StickFight = window.StickFight || {};
       }
 
       if (move.utilityType === 'boogieSwapEnemy' && opponent) {
-        if (Math.abs(opponent.x - this.x) > BOOGIE_MAX_RANGE) return;
         SF.Sound.clap();
         fx.spawnMagicExplosion(this.x, this.y - 68, '#a78bfa', '#ffffff');
         fx.spawnMagicExplosion(opponent.x, opponent.y - 68, '#a78bfa', '#ffffff');
