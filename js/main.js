@@ -3,7 +3,7 @@ window.StickFight = window.StickFight || {};
 (function (SF) {
   const CANVAS_W = 1100;
   const CANVAS_H = 560;
-  const WORLD_W = 2600;
+  const WORLD_W = 4000;
   const GROUND_Y = 472;
   const STAGE_LEFT = 80;
   const STAGE_RIGHT = WORLD_W - 80;

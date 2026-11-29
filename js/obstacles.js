@@ -17,11 +17,13 @@ window.StickFight = window.StickFight || {};
     reset() {
       const g = this.groundY;
       this.list = [
-        { id: 'rock1', type: 'rock', x: 420, y: g, w: 74, h: 56, hp: 22, maxHp: 22, hitCooldown: 0, alive: true },
-        { id: 'car1', type: 'car', x: 820, y: g, w: 136, h: 58, hp: 30, maxHp: 30, color: '#3b82f6', hitCooldown: 0, alive: true },
-        { id: 'rock2', type: 'rock', x: 1300, y: g, w: 68, h: 48, hp: 20, maxHp: 20, hitCooldown: 0, alive: true },
-        { id: 'car2', type: 'car', x: 1780, y: g, w: 136, h: 58, hp: 30, maxHp: 30, color: '#ef4444', hitCooldown: 0, alive: true },
-        { id: 'rock3', type: 'rock', x: 2180, y: g, w: 74, h: 56, hp: 22, maxHp: 22, hitCooldown: 0, alive: true },
+        { id: 'rock1', type: 'rock', x: 520, y: g, w: 74, h: 56, hp: 22, maxHp: 22, hitCooldown: 0, alive: true },
+        { id: 'car1', type: 'car', x: 1080, y: g, w: 136, h: 58, hp: 30, maxHp: 30, color: '#3b82f6', hitCooldown: 0, alive: true },
+        { id: 'rock2', type: 'rock', x: 1580, y: g, w: 68, h: 48, hp: 20, maxHp: 20, hitCooldown: 0, alive: true },
+        { id: 'car2', type: 'car', x: 2000, y: g, w: 136, h: 58, hp: 30, maxHp: 30, color: '#10b981', hitCooldown: 0, alive: true },
+        { id: 'rock3', type: 'rock', x: 2420, y: g, w: 68, h: 48, hp: 20, maxHp: 20, hitCooldown: 0, alive: true },
+        { id: 'car3', type: 'car', x: 2920, y: g, w: 136, h: 58, hp: 30, maxHp: 30, color: '#ef4444', hitCooldown: 0, alive: true },
+        { id: 'rock4', type: 'rock', x: 3480, y: g, w: 74, h: 56, hp: 22, maxHp: 22, hitCooldown: 0, alive: true },
       ];
     }
 

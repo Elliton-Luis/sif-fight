@@ -7,9 +7,9 @@ window.StickFight = window.StickFight || {};
   const DOMAIN_TECH_DAMAGE_MULT = 1.2; // +20% technique power inside own Domain!
   const CLOSED_BARRIER_RADIUS = 470;
   const OPEN_DOMAIN_RADIUS = 780;
-  const OPEN_SHRINE_RADIUS = 860; // Massive 1720px Open Malevolent Shrine (larger than normal, clearly escapable!)
+  const OPEN_SHRINE_RADIUS = 4200; // Open Malevolent Shrine covers the entire 4000px map (no barrier!)
 
-  // Deterministic visuals across the expanded 2600px arena
+  // Deterministic visuals across the expanded 4000px arena
   const COSMOS_STARS = Array.from({ length: 140 }, (_, i) => ({
     angle: (i * 2.39996) % (Math.PI * 2),
     dist: 45 + ((i * 83) % 620),
@@ -18,8 +18,8 @@ window.StickFight = window.StickFight || {};
     hue: i % 4 === 0 ? '#93c5fd' : (i % 5 === 0 ? '#c4b5fd' : '#ffffff'),
   }));
 
-  const SHRINE_SWORDS = Array.from({ length: 48 }, (_, i) => ({
-    offset: -OPEN_SHRINE_RADIUS + 30 + i * ((OPEN_SHRINE_RADIUS * 2 - 60) / 47),
+  const SHRINE_SWORDS = Array.from({ length: 72 }, (_, i) => ({
+    offset: -2200 + 30 + i * ((4400 - 60) / 71),
     height: 62 + ((i * 37) % 92),
     tilt: (((i * 29) % 40) - 20) * (Math.PI / 180),
     width: 3 + (i % 3),

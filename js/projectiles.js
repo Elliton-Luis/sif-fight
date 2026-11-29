@@ -420,6 +420,18 @@ window.StickFight = window.StickFight || {};
           }
         }
 
+        // Hollow Purple erases all obstacles (cars & rocks) in its path!
+        if (pr.alive && pr.type === 'hollowPurple' && obstacles) {
+          for (const ob of obstacles.list) {
+            if (!ob.alive) continue;
+            const obBox = { x: ob.x - ob.w * 0.5, y: ob.y - ob.h, w: ob.w, h: ob.h };
+            if (boxesOverlap(pBox, obBox)) {
+              obstacles.damageObstacle(ob, ob.hp + 99, fx);
+              results.shake = Math.max(results.shake, 8);
+            }
+          }
+        }
+
         // Outside projectiles can hit & break a closed domain barrier!
         if (pr.alive && domains && domains.tryHitClosedBarrier(pr.owner, pBox, pr, fx)) {
           fx.spawnMagicExplosion(pr.x, pr.y, pr.colorMain, pr.colorCore);
