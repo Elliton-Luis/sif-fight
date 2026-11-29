@@ -19,7 +19,7 @@ window.StickFight = window.StickFight || {};
       this.list.length = 0;
     }
 
-    spawn(owner, type, sureHit = false) {
+    spawn(owner, type, sureHit = false, target = null) {
       const startX = owner.x + owner.facing * 46;
       const startY = owner.y - 84;
 
@@ -38,6 +38,7 @@ window.StickFight = window.StickFight || {};
           piercesLower: true,
           isUltimate: true,
           leaveOneHp: true,
+          hitTargets: new Set(),
           damage: 62,
           hitstun: 38,
           blockstun: 22,
@@ -52,22 +53,27 @@ window.StickFight = window.StickFight || {};
           colorMain: '#9333ea',
           colorCore: '#f5d0fe',
           life: 0,
-          maxLife: 85,
+          maxLife: 9999,
           alive: true,
         });
         return;
       }
 
       if (type === 'worldSlash') {
+        const spawnX = target
+          ? (owner.facing === 1 ? Math.max(owner.x + 20, target.x - 130) : Math.min(owner.x - 20, target.x + 130))
+          : startX + owner.facing * 24;
+        const endX = target ? target.x + owner.facing * 140 : spawnX + owner.facing * 260;
+        const travelDist = Math.max(220, Math.abs(endX - spawnX));
         this.list.push({
           owner,
           type: 'worldSlash',
           facing: owner.facing,
-          x: startX + owner.facing * 24,
+          x: spawnX,
           y: startY - 10,
-          vx: owner.facing * 25.0, // Faster than Hollow Purple
+          vx: owner.facing * 24.0,
           vy: 0,
-          radius: 36, // Narrower impact area than Hollow Purple (52) — requires more precision!
+          radius: 36,
           priority: 3,
           resistance: 3,
           piercesLower: true,
@@ -87,7 +93,7 @@ window.StickFight = window.StickFight || {};
           colorMain: '#09090b',
           colorCore: '#ffffff',
           life: 0,
-          maxLife: 70,
+          maxLife: Math.ceil(travelDist / 24),
           alive: true,
         });
         return;
@@ -406,6 +412,7 @@ window.StickFight = window.StickFight || {};
           const candidates = pr.friendlyFireEnabled ? [target, pr.owner] : [target];
           for (const victim of candidates) {
             if (!pr.alive || victim.state === 'KO') continue;
+            if (pr.hitTargets && pr.hitTargets.has(victim.id)) continue;
             const hurt = victim.getHurtbox();
             if (boxesOverlap(pBox, hurt)) {
               const res = victim.receiveHit(pr, pr.owner, fx, pr.sureHit && victim !== pr.owner);
@@ -414,8 +421,12 @@ window.StickFight = window.StickFight || {};
                 results.shake = Math.max(results.shake, res.shake);
               }
               fx.spawnMagicExplosion(pr.x, pr.y, pr.colorMain, pr.colorCore);
-              pr.alive = false;
-              break;
+              if (pr.hitTargets) {
+                pr.hitTargets.add(victim.id);
+              } else {
+                pr.alive = false;
+                break;
+              }
             }
           }
         }

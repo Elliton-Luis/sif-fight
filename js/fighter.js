@@ -1074,7 +1074,7 @@ window.StickFight = window.StickFight || {};
       if (!this.magicSpawned && this.stateFrame >= m.startup) {
         if (m.isMagic) {
           this.magicSpawned = true;
-          moveCtx.projectiles.spawn(this, m.magicType, hasSureHit);
+          moveCtx.projectiles.spawn(this, m.magicType, hasSureHit, moveCtx.opponent);
           if (m.isUltimate) {
             SF.Sound.ultimate();
             fx.screenFlash = {
