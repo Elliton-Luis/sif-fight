@@ -1353,7 +1353,12 @@ window.StickFight = window.StickFight || {};
       if (this.bodyReinforceActive) dmg *= BODY_REINFORCE_DEF_MULT;
       dmg = Math.round(dmg);
 
-      this.hp = Math.max(0, this.hp - dmg);
+      if (hitData.leaveOneHp) {
+        dmg = Math.max(0, this.hp - 1);
+        this.hp = Math.min(this.hp, 1);
+      } else {
+        this.hp = Math.max(0, this.hp - dmg);
+      }
       this.currentMove = null;
       this.moveName = null;
 
