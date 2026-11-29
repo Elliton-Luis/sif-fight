@@ -7,7 +7,7 @@ window.StickFight = window.StickFight || {};
   const DOMAIN_TECH_DAMAGE_MULT = 1.2; // +20% technique power inside own Domain!
   const CLOSED_BARRIER_RADIUS = 470;
   const OPEN_DOMAIN_RADIUS = 780;
-  const OPEN_SHRINE_RADIUS = 4200; // Open Malevolent Shrine covers the entire 4000px map (no barrier!)
+  const OPEN_SHRINE_RADIUS = 880; // Large 1760px Open Malevolent Shrine (escapable on the 4000px map!)
 
   // Hakari Gamble constants
   const HAKARI_BASE_PROB = 0.20;
@@ -28,8 +28,8 @@ window.StickFight = window.StickFight || {};
     hue: i % 4 === 0 ? '#93c5fd' : (i % 5 === 0 ? '#c4b5fd' : '#ffffff'),
   }));
 
-  const SHRINE_SWORDS = Array.from({ length: 72 }, (_, i) => ({
-    offset: -2200 + 30 + i * ((4400 - 60) / 71),
+  const SHRINE_SWORDS = Array.from({ length: 48 }, (_, i) => ({
+    offset: -OPEN_SHRINE_RADIUS + 30 + i * ((OPEN_SHRINE_RADIUS * 2 - 60) / 47),
     height: 62 + ((i * 37) % 92),
     tilt: (((i * 29) % 40) - 20) * (Math.PI / 180),
     width: 3 + (i % 3),
@@ -129,6 +129,8 @@ window.StickFight = window.StickFight || {};
         elapsed: 0,
         integrity: cfg.integrity || 15,
         maxIntegrity: cfg.integrity || 15,
+        ownerDamageTaken: 0,
+        maxOwnerDamage: 30,
         dotTimer: 60,
         // Hakari Gamble state
         gambleBaseProb: HAKARI_BASE_PROB,
@@ -186,6 +188,7 @@ window.StickFight = window.StickFight || {};
         owner,
         defendant,
         timer: 240, // 4 seconds max real time
+        graceFrames: 30, // 0.5s grace period so held combat inputs don't skip courtroom!
         score,
         accusation,
         ev: Object.assign({}, ev),
@@ -194,6 +197,7 @@ window.StickFight = window.StickFight || {};
 
     submitJudgmentInput(defendant, input, fx, showBanner) {
       if (!this.judgment || this.judgment.defendant !== defendant) return false;
+      if (this.judgment.graceFrames > 0) return false;
       if (input.punch) {
         this.resolveJudgment('contest', fx, showBanner);
         return true;
@@ -268,19 +272,35 @@ window.StickFight = window.StickFight || {};
       const idx = this.entries.findIndex((e) => e.owner === owner);
       if (idx === -1) return false;
       this.entries.splice(idx, 1);
+      owner.domainCooldown = Math.max(owner.domainCooldown || 0, 300); // 5s cooldown prevents domain spam
       if (fx) fx.spawnText(owner.x, owner.y - 138, 'DOMÍNIO ENCERRADO', owner.accent);
       return true;
     }
 
     onFighterDamaged(fighter, damage, fx) {
-      if (!this.isClashing() || damage <= 0) return;
+      if (damage <= 0) return;
       const entry = this.getEntryFor(fighter);
       if (!entry) return;
 
-      entry.integrity = Math.max(0, entry.integrity - damage);
-      if (entry.integrity <= 0 && fx) {
-        fx.spawnText(fighter.x, fighter.y - 148, 'DOMÍNIO COLAPSOU!', '#f43f5e');
+      if (this.isClashing()) {
+        entry.integrity = Math.max(0, entry.integrity - damage);
+        if (entry.integrity <= 0) {
+          if (fx) fx.spawnText(fighter.x, fighter.y - 148, 'DOMÍNIO COLAPSOU!', '#f43f5e');
+          SF.Sound.shieldBreak();
+          fighter.domainCooldown = Math.max(fighter.domainCooldown || 0, 360);
+          if (fighter.triggerBurnoutCooldown) fighter.triggerBurnoutCooldown(fx, 360);
+        }
+        return;
+      }
+
+      // Taking 30 total damage while maintaining a Domain breaks the Domain & triggers Brain Burnout!
+      entry.ownerDamageTaken += damage;
+      if (entry.ownerDamageTaken >= entry.maxOwnerDamage) {
+        entry.integrity = 0;
         SF.Sound.shieldBreak();
+        if (fx) fx.spawnText(fighter.x, fighter.y - 148, 'DOMÍNIO QUEBRADO! (30 DANO)', '#f43f5e');
+        fighter.domainCooldown = Math.max(fighter.domainCooldown || 0, 360);
+        if (fighter.triggerBurnoutCooldown) fighter.triggerBurnoutCooldown(fx, 360);
       }
     }
 
@@ -409,6 +429,7 @@ window.StickFight = window.StickFight || {};
 
     update(p1, p2, fx, roundPhase, showBanner = null) {
       if (this.judgment) {
+        if (this.judgment.graceFrames > 0) this.judgment.graceFrames--;
         this.judgment.timer--;
         if (this.judgment.timer <= 0) {
           this.resolveJudgment('contest', fx, showBanner);
@@ -618,8 +639,13 @@ window.StickFight = window.StickFight || {};
           ctx.fillStyle = '#f8fafc';
           ctx.fillText(`${dom.config.name} · BARREIRA ${Math.ceil(dom.integrity)}/${dom.maxIntegrity} · [${closeKey}] ENCERRAR`, midX, baseY + 12);
         } else {
+          const stabPct = Math.max(0, 1 - dom.ownerDamageTaken / dom.maxOwnerDamage);
+          ctx.fillStyle = 'rgba(0,0,0,0.72)';
+          ctx.fillRect(midX - 130, baseY - 12, 260, 7);
           ctx.fillStyle = primary;
-          ctx.fillText(`${dom.config.name} · ${kind} · [${closeKey}] ENCERRAR DOMÍNIO`, midX, baseY + 8);
+          ctx.fillRect(midX - 130, baseY - 12, 260 * stabPct, 7);
+          ctx.fillStyle = '#f8fafc';
+          ctx.fillText(`${dom.config.name} · ${kind} · QUEBRA EM ${Math.max(0, Math.ceil(dom.maxOwnerDamage - dom.ownerDamageTaken))}/30 DANO · [${closeKey}] ENCERRAR`, midX, baseY + 12);
         }
       }
       ctx.restore();

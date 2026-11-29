@@ -371,6 +371,31 @@ test('Point-blank ("colado") melee jab connects cleanly when fighters overlap', 
   assert(overlaps, 'Point-blank jab hitbox must overlap opponent hurtbox');
 });
 
+test('Domain breaks at 30 owner damage & triggers Burnout; Higuruma Judgment has grace frames', () => {
+  const m = makeMatch('subuxa', 'gogo');
+  m.p1.energy = 100;
+  stepFrames(m, 2, { right: true, domain: true });
+  assert(m.domains.hasActiveDomain(m.p1), 'Subuxa domain should be active');
+  const domEntry = m.domains.getEntryFor(m.p1);
+  assert.strictEqual(domEntry.radius, 880, 'Subuxa shrine radius should be 880 (escapable)');
+
+  // Dealing 30 damage to Subuxa breaks his domain & triggers techniqueBurnout
+  m.domains.onFighterDamaged(m.p1, 30, m.fx);
+  stepFrames(m, 1);
+  assert(!m.domains.hasActiveDomain(m.p1), 'Domain should break after 30 damage');
+  assert(m.p1.techniqueBurnout, 'Breaking domain triggers Cérebro Cansado');
+  assert.strictEqual(m.p1.startMove('castScythe', m.fx, { opponent: m.p2 }), false, 'Cannot cast techniques while burned out');
+
+  // Higuruma Judgment grace frames prevent instant accidental skip
+  const mh = makeMatch('higuruma', 'gogo');
+  mh.p1.energy = 100;
+  stepFrames(mh, 2, { right: true, domain: true });
+  assert(mh.domains.isJudgmentActive());
+  assert.strictEqual(mh.domains.submitJudgmentInput(mh.p2, { punch: true }, mh.fx, null), false, 'Should ignore input during grace period');
+  stepFrames(mh, 32);
+  assert.strictEqual(mh.domains.submitJudgmentInput(mh.p2, { punch: true }, mh.fx, null), true, 'Should accept input after grace period');
+});
+
 let passed = 0;
 let failed = 0;
 for (const t of tests) {

@@ -162,10 +162,11 @@ window.StickFight = window.StickFight || {};
         return out;
       }
 
-      // Domain Expansion or Counter-Expansion (Forward + Domain)
+      // Domain Expansion or Counter-Expansion (Forward + Domain) — no domain spam!
       const foeHasDomain = domains && domains.hasUncontestedDomain(foe);
-      if (caps.expandDomain && !me.techniqueBurnout && me.domainsUsed < 2 && me.energy >= 85 && me.canAct()) {
-        const chance = foeHasDomain ? cfg.domainChance * 3 : cfg.domainChance;
+      const canSafeExpand = me.charId === 'hakari' ? !me.hasStatus('jackpot') : me.domainsUsed < 1;
+      if (caps.expandDomain && !me.techniqueBurnout && me.domainCooldown <= 0 && canSafeExpand && (!domains || !domains.hasActiveDomain(me)) && me.energy >= 85 && me.canAct()) {
+        const chance = foeHasDomain ? cfg.domainChance * 2.5 : cfg.domainChance * 0.5;
         if (Math.random() < chance) {
           out[fwdKey] = true;
           out.domain = true;

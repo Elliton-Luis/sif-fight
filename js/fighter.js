@@ -20,7 +20,7 @@ window.StickFight = window.StickFight || {};
   const SIMPLE_DOMAIN_RADIUS = 115;
   const DOMAIN_EXPANSION_REQ = 55;     // Needs >=55 CE; high upfront creation cost, free maintenance!
   const DOMAIN_EXPANSION_COST = 50;    // Heavy upfront burst cost to expand Domain
-  const MAX_SAFE_DOMAINS = 2;
+  const MAX_SAFE_DOMAINS = 1;
   const BURNOUT_DAMAGE = 18;
   const HEAL_ENERGY_COST = 20;
   const HEAL_HP_AMOUNT = 16;
@@ -88,6 +88,7 @@ window.StickFight = window.StickFight || {};
       this.healCooldown = 0;
       this.domainsUsed = 0;
       this.techniqueBurnout = false;
+      this.burnoutTimer = 0;
       this.ultimateUsed = false;
       this.simpleDomainActive = false;
       this.pinnedByRed = false;
@@ -364,6 +365,12 @@ window.StickFight = window.StickFight || {};
         this.stateFrame = 0;
         this.hitstunFrames = 26;
       }
+    }
+
+    triggerBurnoutCooldown(fx, frames = 360) {
+      this.techniqueBurnout = true;
+      this.burnoutTimer = Math.max(this.burnoutTimer || 0, frames);
+      if (fx) fx.spawnText(this.x, this.y - 134, 'CÉREBRO CANSADO (SEM TÉCNICA)!', '#ef4444');
     }
 
     triggerExhaustionKO(fx) {
@@ -703,6 +710,10 @@ window.StickFight = window.StickFight || {};
       if (this.magicCooldown > 0) this.magicCooldown--;
       if (this.healCooldown > 0) this.healCooldown--;
       if (this.domainCooldown > 0) this.domainCooldown--;
+      if (this.burnoutTimer > 0) {
+        this.burnoutTimer--;
+        if (this.burnoutTimer === 0) this.techniqueBurnout = false;
+      }
       if (this.judgeStanceFrames > 0) this.judgeStanceFrames--;
       if (this.soulDebuffFrames > 0) this.soulDebuffFrames--;
       if (this.captureImmunity > 0) this.captureImmunity--;
