@@ -766,7 +766,7 @@ window.StickFight = window.StickFight || {};
       title: 'Combate Físico, Combos & Kokusen',
       keys: ['F', 'G', 'H'],
       p2Keys: ['Num1', 'Num2', 'Num3'],
-      desc: 'Combine com A/S/D ou Setas! Frente+G dá Chute Duplo (Shadow Fight), Trás+F (Punho Giratório), Trás+G (Chute Giratório), Trás+H (Chute Machado Overhead). Encadeie no acerto para combos e Kokusen!',
+      desc: 'Combos manuais com A/S/D! Chão: Baixo+F (Soco Baixo), Baixo+G/H (Rasteira / Dupla), Frente+G (Chute Duplo), Trás+F/G/H. Ar: Frente+G (Voadora Dupla). Encadeie no acerto!',
       anim: 'melee',
     },
     {
@@ -791,7 +791,7 @@ window.StickFight = window.StickFight || {};
       title: 'Combate Físico, Combos & Agarrão',
       keys: ['F', 'G', 'H', 'F + G'],
       p2Keys: ['Num1', 'Num2', 'Num3', 'Num1 + Num2'],
-      desc: 'Combine com A/S/D ou Setas: Frente+G (Chute Duplo), Trás+F (Punho Giratório), Trás+G (Chute Giratório), Trás+H (Chute Machado Overhead) e F+G (Agarrão). +32% dano base!',
+      desc: 'Combos manuais com A/S/D: Baixo+F (Soco Baixo), Baixo+G/H (Rasteira / Dupla), Frente+G (Chute Duplo), Ar Frente+G (Voadora Dupla), Trás+F/G/H e F+G (Agarrão).',
       anim: 'melee',
     },
     {

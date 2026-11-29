@@ -1160,7 +1160,7 @@ window.StickFight = window.StickFight || {};
         this.buffer.kick = 0;
         const moveKey = this.grounded
           ? (this.input.down ? 'sweep' : (this.isHoldingForward() ? 'doubleKick' : (this.isHoldingBack() ? 'heavyKick' : 'frontKick')))
-          : (this.input.down ? 'flyingKick' : 'faceFlyingKick');
+          : (this.input.down ? 'flyingKick' : (this.isHoldingForward() ? 'doubleFlyingKick' : 'faceFlyingKick'));
         return this.startMove(moveKey, fx, Object.assign({ reinforced: true }, moveCtx));
       }
 
@@ -1222,6 +1222,7 @@ window.StickFight = window.StickFight || {};
         if (this.buffer.kick > 0) {
           this.buffer.kick = 0;
           if (this.input.down) return this.startMove('flyingKick', fx, moveCtx);
+          if (this.isHoldingForward()) return this.startMove('doubleFlyingKick', fx, moveCtx);
           return this.startMove('faceFlyingKick', fx, moveCtx);
         }
         if (this.buffer.punch > 0) {
@@ -1521,7 +1522,7 @@ window.StickFight = window.StickFight || {};
         if (this.buffer.kick > 0) {
           let desired = this.grounded
             ? (this.input.down ? (m.nextKick === 'doubleSweep' ? 'doubleSweep' : 'sweep') : (this.isHoldingBack() ? 'heavyKick' : (m.nextKick || 'doubleKick')))
-            : (this.input.down ? 'flyingKick' : 'faceFlyingKick');
+            : (this.input.down ? 'flyingKick' : (this.isHoldingForward() ? 'doubleFlyingKick' : 'faceFlyingKick'));
           if (cancels.includes(desired)) {
             this.buffer.kick = 0;
             this.startMove(desired, fx, moveCtx);
@@ -1530,7 +1531,7 @@ window.StickFight = window.StickFight || {};
         }
         if (this.buffer.punch > 0) {
           let desired = this.grounded
-            ? (this.isHoldingBack() ? 'backfist' : (m.nextPunch || 'straight'))
+            ? (this.input.down ? 'crouchJab' : (this.isHoldingBack() ? 'backfist' : (m.nextPunch || 'straight')))
             : 'airLight';
           if (cancels.includes(desired)) {
             this.buffer.punch = 0;

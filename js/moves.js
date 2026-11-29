@@ -120,7 +120,8 @@ window.StickFight = window.StickFight || {};
       windupPose: 'crouch',
       activePose: 'crouchJabActive',
       trailJoint: 'fHand',
-      cancelOnHit: ['frontKick', 'doubleKick', 'sweep', 'doubleSweep', 'uppercut', 'axeKick'],
+      nextPunch: 'straight',
+      cancelOnHit: ['straight', 'backfist', 'frontKick', 'doubleKick', 'heavyKick', 'sweep', 'doubleSweep', 'uppercut', 'heavyStraight', 'axeKick'],
     },
 
     // ================= CHUTES (G / K) =================
@@ -209,7 +210,7 @@ window.StickFight = window.StickFight || {};
       windupPose: 'heavyWindup',
       activePose: 'heavyActive',
       trailJoint: 'bFoot',
-      cancelOnHit: [],
+      cancelOnHit: ['uppercut', 'heavyStraight', 'axeKick', 'doubleSweep'],
     },
 
     sweep: {
@@ -233,7 +234,7 @@ window.StickFight = window.StickFight || {};
       activePose: 'sweepActive',
       trailJoint: 'fFoot',
       nextKick: 'doubleSweep',
-      cancelOnHit: ['doubleSweep'],
+      cancelOnHit: ['doubleSweep', 'crouchJab', 'uppercut', 'axeKick', 'doubleKick'],
     },
 
     // ================= ESPECIAIS (H / L) =================
@@ -256,7 +257,7 @@ window.StickFight = window.StickFight || {};
       windupPose: 'uppercutWindup',
       activePose: 'uppercutActive',
       trailJoint: 'fHand',
-      cancelOnHit: [],
+      cancelOnHit: ['airLight', 'doubleFlyingKick', 'faceFlyingKick', 'flyingKick', 'diveKick'],
     },
 
     axeKick: {
@@ -298,7 +299,7 @@ window.StickFight = window.StickFight || {};
       windupPose: 'heavyStraightWindup',
       activePose: 'heavyStraightActive',
       trailJoint: 'bHand',
-      cancelOnHit: [],
+      cancelOnHit: ['doubleKick', 'heavyKick', 'doubleSweep', 'axeKick'],
     },
 
     doubleSweep: {
@@ -309,7 +310,7 @@ window.StickFight = window.StickFight || {};
       crouchMove: true,
       hitLevel: 'low',
       heavy: true,
-      cancelOnHit: [],
+      cancelOnHit: ['uppercut', 'heavyStraight', 'axeKick'],
       hits: [
         {
           start: 7,
@@ -367,7 +368,7 @@ window.StickFight = window.StickFight || {};
       windupPose: 'jumpRise',
       activePose: 'airLightActive',
       trailJoint: 'fKnee',
-      cancelOnHit: ['faceFlyingKick', 'flyingKick', 'diveKick'],
+      cancelOnHit: ['doubleFlyingKick', 'faceFlyingKick', 'flyingKick', 'diveKick'],
     },
 
     faceFlyingKick: {
@@ -390,7 +391,7 @@ window.StickFight = window.StickFight || {};
       windupPose: 'jumpRise',
       activePose: 'faceFlyingKickActive',
       trailJoint: 'fFoot',
-      cancelOnHit: [],
+      cancelOnHit: ['diveKick'],
     },
 
     flyingKick: {
@@ -413,7 +414,54 @@ window.StickFight = window.StickFight || {};
       windupPose: 'jumpRise',
       activePose: 'airHeavyActive',
       trailJoint: 'fFoot',
-      cancelOnHit: [],
+      cancelOnHit: ['diveKick'],
+    },
+
+    doubleFlyingKick: {
+      name: 'VOADORA DUPLA',
+      startup: 3,
+      totalFrames: 26,
+      windupPose: 'jumpRise',
+      air: true,
+      hitLevel: 'overhead',
+      heavy: true,
+      cancelOnHit: ['diveKick'],
+      hits: [
+        {
+          start: 3,
+          end: 8,
+          pose: 'faceFlyingKickActive',
+          damage: 6,
+          hitstun: 18,
+          blockstun: 11,
+          hitstop: 5,
+          knockbackX: 4.5,
+          knockbackY: -2.6,
+          selfLungeX: 6.5,
+          heavy: false,
+          air: true,
+          hitLevel: 'overhead',
+          hitbox: { x: 16, y: -92, w: 78, h: 62 },
+          trailJoint: 'fFoot',
+        },
+        {
+          start: 11,
+          end: 18,
+          pose: 'doubleKickHigh',
+          damage: 10,
+          hitstun: 25,
+          blockstun: 13,
+          hitstop: 8,
+          knockbackX: 10.5,
+          knockbackY: -4.8,
+          selfLungeX: 7.5,
+          heavy: true,
+          air: true,
+          hitLevel: 'overhead',
+          hitbox: { x: 16, y: -112, w: 84, h: 66 },
+          trailJoint: 'bFoot',
+        },
+      ],
     },
 
     diveKick: {
@@ -1122,27 +1170,6 @@ window.StickFight = window.StickFight || {};
       activePose: 'uppercutActive',
       trailJoint: 'fHand',
       cancelOnHit: [],
-    },
-
-    axeKick: {
-      name: 'CHUTE MACHADO',
-      startup: 11,
-      active: 5,
-      recovery: 16,
-      damage: 13,
-      hitstun: 24,
-      blockstun: 13,
-      hitstop: 9,
-      knockbackX: 6.8,
-      knockbackY: 4.0,
-      selfLungeX: 4.5,
-      heavy: true,
-      hitLevel: 'overhead',
-      hitbox: { x: 20, y: -124, w: 64, h: 74 },
-      windupPose: 'axeKickWindup',
-      activePose: 'axeKickActive',
-      trailJoint: 'fFoot',
-      cancelOnHit: ['sweep', 'doubleSweep', 'uppercut'],
     },
   };
 
