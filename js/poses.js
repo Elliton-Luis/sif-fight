@@ -566,20 +566,47 @@ window.StickFight = window.StickFight || {};
     drawSeg(j.shoulder, j.bElbow, armUpperBack, lw * (charId === 'subuxa' ? 1.12 : (isHeavy ? 1.22 : 0.92)));
     drawSeg(j.bElbow, j.bHand, armForeBack, lw * (isHeavy ? 1.04 : 0.84));
 
-    // Sculpted Torso Polygon (broader shoulders tapering to waist)
+    const drawDeltoid = (sh, elbow, fillCol) => {
+      const dx = elbow.x - sh.x;
+      const dy = elbow.y - sh.y;
+      const len = Math.hypot(dx, dy) || 1;
+      const ang = Math.atan2(dy, dx);
+      const r = 10.5;
+      const tip = Math.min(len * 0.72, 21);
+      ctx.save();
+      ctx.translate(sh.x, sh.y);
+      ctx.rotate(ang);
+      ctx.fillStyle = fillCol;
+      ctx.strokeStyle = outline;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      // Rounded shoulder cap + triangular point toward the arm
+      ctx.arc(0, 0, r, Math.PI * 0.42, Math.PI * 1.58);
+      ctx.lineTo(tip, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    };
+
+    if (isHeavy) {
+      drawDeltoid(j.shoulder, j.bElbow, armUpperBack);
+    }
+
+    // Sculpted Torso Polygon (normal width for all fighters)
     const tx = j.shoulder.x - j.hip.x;
     const ty = j.shoulder.y - j.hip.y;
     const tLen = Math.hypot(tx, ty) || 1;
     const nx = -ty / tLen;
     const ny = tx / tLen;
-    const shHalf = isHeavy ? 21.0 : 8.6;
-    const hpHalf = isHeavy ? 7.8 : 5.6;
+    const shHalf = 8.6;
+    const hpHalf = 5.6;
 
     const torsoColor = silhouetteOnly ? color : (
       charId === 'subuxa' ? '#f1f5f9' :
       charId === 'toji' ? '#0f172a' :
       charId === 'higuruma' ? '#0f172a' :
-      charId === 'todo' ? '#fde68a' :
+      charId === 'todo' ? skin :
       color
     );
 
@@ -975,18 +1002,12 @@ window.StickFight = window.StickFight || {};
       }
     }
 
-    // Front arm (with layered sleeve vs bare forearm + cuffs + muscular deltoid cap for Toji/Todo)
-    if (isHeavy) {
-      ctx.fillStyle = armUpperColor;
-      ctx.strokeStyle = outline;
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(j.shoulder.x + f * 5, j.shoulder.y + 1, 9.5, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-    }
+    // Front arm (with layered sleeve vs bare forearm + cuffs + teardrop deltoid for Toji/Todo)
     drawSeg(j.shoulder, j.fElbow, armUpperColor, lw * (charId === 'subuxa' ? 1.15 : (isHeavy ? 1.24 : 0.96)));
     drawSeg(j.fElbow, j.fHand, armForeColor, lw * (isHeavy ? 1.06 : 0.88));
+    if (isHeavy) {
+      drawDeltoid(j.shoulder, j.fElbow, armUpperColor);
+    }
     if (!silhouetteOnly && charId === 'higuruma') {
       // Crisp white shirt cuff at wrist
       ctx.fillStyle = '#f8fafc';
