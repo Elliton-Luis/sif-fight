@@ -496,7 +496,24 @@ test('Togi Thousand Mile Chain has 1s startup, 520px diameter, and scales damage
   mTip.p2.receiveHit(chainHit, mTip.p1, mTip.fx, true, false);
   const tipDmg = 100 - mTip.p2.hp;
 
-  assert(tipDmg > closeDmg + 10, `Tip damage (${tipDmg}) should be much higher than close damage (${closeDmg})`);
+  assert(tipDmg > closeDmg + 6, `Tip damage (${tipDmg}) should be much higher than close damage (${closeDmg})`);
+
+  // Multi-hit while spinning
+  const mMulti = makeMatch('toji', 'gogo');
+  mMulti.p1.x = 1000;
+  mMulti.p2.x = 1150;
+  mMulti.p1.startMove('thousandMileChain', mMulti.fx, { opponent: mMulti.p2 });
+  stepFrames(mMulti, 60); // reach active frames
+  let hits = 0;
+  for (let f = 0; f < 35; f++) {
+    stepFrames(mMulti, 1);
+    const active = mMulti.p1.getActiveHit();
+    if (active) {
+      mMulti.p1.markHitResolved(active.hitIndex, false);
+      hits++;
+    }
+  }
+  assert(hits >= 3, `Spinning chain should hit multiple times while active, got ${hits}`);
 });
 
 let passed = 0;

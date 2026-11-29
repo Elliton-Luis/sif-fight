@@ -1554,6 +1554,13 @@ window.StickFight = window.StickFight || {};
         }
       }
 
+      // Multi-spin / continuous hit reset (e.g. Toji's spinning chain hits repeatedly while active)
+      if (m.repeatHitInterval && this.stateFrame >= m.startup && this.stateFrame < m.startup + m.active) {
+        if ((this.stateFrame - m.startup) % m.repeatHitInterval === 0) {
+          this.usedHitIndices.delete(0);
+        }
+      }
+
       const totalFrames = this.getMoveTotalFrames(m);
       if (this.stateFrame >= totalFrames) {
         if (!m.isMagic && !m.isUtility && !m.isSummonMove && !this.moveHasHit && !this.moveWasBlocked) {
@@ -1811,11 +1818,11 @@ window.StickFight = window.StickFight || {};
         baseDmg *= 1.2;
       }
 
-      // Toji's Spinning Chain: the closer to the outer tip, the higher the damage (10 -> 28 HP)!
+      // Toji's Spinning Chain: the closer to the outer tip, the higher the damage (8 -> 20 HP per hit)!
       if (hitData.chainTipScale && attacker) {
         const radius = hitData.chainRadius || 260;
         const frac = Math.min(1, Math.abs(this.x - attacker.x) / radius);
-        baseDmg = Math.round(10 + 18 * frac);
+        baseDmg = Math.round(8 + 12 * frac);
         if (frac >= 0.72) {
           fx.spawnText(this.x, this.y - 148, 'PONTA DA CORRENTE!', '#facc15');
         }

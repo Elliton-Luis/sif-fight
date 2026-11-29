@@ -1102,19 +1102,20 @@ window.StickFight = window.StickFight || {};
     thousandMileChain: {
       name: 'CORRENTE DE MIL MILHAS',
       startup: 60, // 1s windup before unleashing
-      active: 36,
+      active: 40,
       recovery: 14,
-      damage: 10, // Scales up to 28 HP at outer tip
+      damage: 8, // Per-hit base; scales up to 20 HP at outer tip, hits repeatedly!
+      repeatHitInterval: 10,
       chainTipScale: true,
       chainRadius: 260,
       allowWalk: true,
       cancelsProjectiles: true,
       hitsObstacles: true,
-      hitstun: 26,
-      blockstun: 14,
-      hitstop: 8,
-      knockbackX: 8.5,
-      knockbackY: -3.6,
+      hitstun: 16,
+      blockstun: 10,
+      hitstop: 4,
+      knockbackX: 4.8,
+      knockbackY: -1.8,
       heavy: true,
       isCursedMelee: true,
       staminaPctCost: 0.16,
