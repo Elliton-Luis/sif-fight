@@ -639,10 +639,10 @@ window.StickFight = window.StickFight || {};
   // ===== Character Tutorial System =====
   const UNIVERSAL_MOVES_CE = [
     {
-      title: 'Combate Físico, Agarrão & Kokusen',
+      title: 'Combate Físico, Combos & Kokusen',
       keys: ['F', 'G', 'H'],
       p2Keys: ['Num1', 'Num2', 'Num3'],
-      desc: 'F/Num1 (Soco), G/Num2 (Chute), H/Num3 (Upper). F+G (ou Num1+Num2) agarra. Acertar golpes aumenta a chance de Kokusen (2.5x dano e -10% custo de CE).',
+      desc: 'Combine com A/S/D ou Setas! Frente+G dá Chute Duplo (Shadow Fight), Trás+F (Punho Giratório), Trás+G (Chute Giratório), Trás+H (Chute Machado Overhead). Encadeie no acerto para combos e Kokusen!',
       anim: 'melee',
     },
     {
@@ -664,10 +664,10 @@ window.StickFight = window.StickFight || {};
 
   const UNIVERSAL_MOVES_TOJI = [
     {
-      title: 'Combate Físico & Agarrão',
+      title: 'Combate Físico, Combos & Agarrão',
       keys: ['F', 'G', 'H', 'F + G'],
       p2Keys: ['Num1', 'Num2', 'Num3', 'Num1 + Num2'],
-      desc: 'F/Num1 (Soco), G/Num2 (Chute), H/Num3 (Upper) e F+G (Agarrão). Sem CE: não usa Reserva, Reforço ou Kokusen, mas tem +32% dano base e Stamina rápida.',
+      desc: 'Combine com A/S/D ou Setas: Frente+G (Chute Duplo), Trás+F (Punho Giratório), Trás+G (Chute Giratório), Trás+H (Chute Machado Overhead) e F+G (Agarrão). +32% dano base!',
       anim: 'melee',
     },
     {

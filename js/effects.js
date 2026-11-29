@@ -122,7 +122,7 @@ window.StickFight = window.StickFight || {};
     }
 
     spawnHitSpark(x, y, dir, heavy = false) {
-      const count = heavy ? 18 : 10;
+      const count = heavy ? 24 : 13;
       const colorMain = heavy ? '#fb923c' : '#fde047';
       const colorHot = '#ffffff';
 
@@ -130,30 +130,45 @@ window.StickFight = window.StickFight || {};
         x,
         y,
         r: 6,
-        maxR: heavy ? 62 : 38,
+        maxR: heavy ? 76 : 44,
         alpha: 1,
         color: colorMain,
-        lineWidth: heavy ? 5 : 3,
+        lineWidth: heavy ? 5.5 : 3.2,
         life: 0,
-        maxLife: heavy ? 13 : 9,
+        maxLife: heavy ? 14 : 9,
       });
 
+      if (heavy) {
+        // Secondary crisp white inner shockwave ring for weighty impact
+        this.rings.push({
+          x,
+          y,
+          r: 4,
+          maxR: 46,
+          alpha: 0.95,
+          color: colorHot,
+          lineWidth: 3.5,
+          life: 0,
+          maxLife: 8,
+        });
+      }
+
       for (let i = 0; i < count; i++) {
-        const spread = (Math.random() - 0.5) * 1.9;
+        const spread = (Math.random() - 0.5) * (heavy ? 2.2 : 1.9);
         const baseAngle = dir >= 0 ? 0 : Math.PI;
         const angle = baseAngle + spread;
-        const speed = (heavy ? 7 : 4.5) + Math.random() * (heavy ? 11 : 7);
+        const speed = (heavy ? 8.5 : 5.2) + Math.random() * (heavy ? 13 : 8);
         this.particles.push({
           x,
           y,
           vx: Math.cos(angle) * speed,
           vy: Math.sin(angle) * speed - Math.random() * 2,
-          size: (heavy ? 4 : 2.8) + Math.random() * 2.5,
-          len: (heavy ? 16 : 10) + Math.random() * 10,
+          size: (heavy ? 4.4 : 3.0) + Math.random() * 2.5,
+          len: (heavy ? 22 : 13) + Math.random() * 12,
           color: i % 3 === 0 ? colorHot : colorMain,
           life: 0,
-          maxLife: 10 + Math.floor(Math.random() * 8),
-          gravity: 0.22,
+          maxLife: (heavy ? 12 : 10) + Math.floor(Math.random() * 8),
+          gravity: 0.2,
           type: 'spark',
         });
       }

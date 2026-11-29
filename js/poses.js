@@ -210,20 +210,52 @@ window.StickFight = window.StickFight || {};
       bUpper: 42, bFore: 130,
     },
 
-    // Double Kick (Chute Duplo: chute médio + chute alto)
+    // Double Kick (Chute Duplo estilo Shadow Fight: chute médio frontal + giro alto elevado com a outra perna)
     doubleKickMid: {
-      hipX: 8, hipY: -55, torso: -14,
-      fThigh: 92, fShin: 90,
-      bThigh: -14, bShin: -10,
+      hipX: 8, hipY: -55, torso: -12,
+      fThigh: 84, fShin: 82,
+      bThigh: -18, bShin: -12,
       fUpper: -18, fFore: 100,
       bUpper: 40, bFore: 132,
     },
     doubleKickHigh: {
-      hipX: 13, hipY: -56, torso: -28,
-      fThigh: 128, fShin: 126,
-      bThigh: -12, bShin: -8,
-      fUpper: -34, fFore: 82,
-      bUpper: 54, bFore: 140,
+      hipX: 16, hipY: -68, torso: -36,
+      fThigh: -24, fShin: -44,
+      bThigh: 136, bShin: 134,
+      fUpper: -42, fFore: 70,
+      bUpper: 58, bFore: 142,
+    },
+
+    // Backfist (Punho Giratório: Trás + F)
+    backfistWindup: {
+      hipX: -4, hipY: -54, torso: 14,
+      fThigh: 18, fShin: -8,
+      bThigh: -18, bShin: -14,
+      fUpper: 68, fFore: 132,
+      bUpper: -30, bFore: 88,
+    },
+    backfistActive: {
+      hipX: 10, hipY: -55, torso: -16,
+      fThigh: 28, fShin: 4,
+      bThigh: -22, bShin: -18,
+      fUpper: -78, fFore: -76,
+      bUpper: 44, bFore: 120,
+    },
+
+    // Axe Kick (Chute Machado Overhead: Trás + H)
+    axeKickWindup: {
+      hipX: -2, hipY: -58, torso: -24,
+      fThigh: 152, fShin: 148,
+      bThigh: -10, bShin: -6,
+      fUpper: -24, fFore: 86,
+      bUpper: 34, bFore: 124,
+    },
+    axeKickActive: {
+      hipX: 14, hipY: -52, torso: 22,
+      fThigh: 52, fShin: 46,
+      bThigh: -20, bShin: -16,
+      fUpper: 42, fFore: 112,
+      bUpper: -28, bFore: 94,
     },
 
     // Light 3 / Kick Finisher: High Snap Kick

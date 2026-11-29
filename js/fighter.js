@@ -1127,7 +1127,7 @@ window.StickFight = window.StickFight || {};
         this.buffer.technique = 0;
         this.buffer.punch = 0;
         const moveKey = this.grounded
-          ? (this.input.down ? 'crouchJab' : (this.isHoldingForward() ? 'straight' : 'jab'))
+          ? (this.input.down ? 'crouchJab' : (this.isHoldingForward() ? 'straight' : (this.isHoldingBack() ? 'backfist' : 'jab')))
           : 'airLight';
         return this.startMove(moveKey, fx, Object.assign({ reinforced: true }, moveCtx));
       }
@@ -1135,7 +1135,7 @@ window.StickFight = window.StickFight || {};
         this.buffer.technique = 0;
         this.buffer.kick = 0;
         const moveKey = this.grounded
-          ? (this.input.down ? 'sweep' : (this.isHoldingForward() ? 'doubleKick' : 'frontKick'))
+          ? (this.input.down ? 'sweep' : (this.isHoldingForward() ? 'doubleKick' : (this.isHoldingBack() ? 'heavyKick' : 'frontKick')))
           : (this.input.down ? 'flyingKick' : 'faceFlyingKick');
         return this.startMove(moveKey, fx, Object.assign({ reinforced: true }, moveCtx));
       }
@@ -1167,24 +1167,27 @@ window.StickFight = window.StickFight || {};
         return false;
       }
 
-      // 4. Standard Physical Attacks (preserved 100%)
+      // 4. Standard Physical Attacks (preserved 100%, expanded with Back+F/G/H)
       if (this.grounded) {
         if (this.buffer.special > 0) {
           this.buffer.special = 0;
           if (this.input.down) return this.startMove('doubleSweep', fx, moveCtx);
           if (this.isHoldingForward()) return this.startMove('heavyStraight', fx, moveCtx);
+          if (this.isHoldingBack()) return this.startMove('axeKick', fx, moveCtx);
           return this.startMove('uppercut', fx, moveCtx);
         }
         if (this.buffer.kick > 0) {
           this.buffer.kick = 0;
           if (this.input.down) return this.startMove('sweep', fx, moveCtx);
           if (this.isHoldingForward()) return this.startMove('doubleKick', fx, moveCtx);
+          if (this.isHoldingBack()) return this.startMove('heavyKick', fx, moveCtx);
           return this.startMove('frontKick', fx, moveCtx);
         }
         if (this.buffer.punch > 0) {
           this.buffer.punch = 0;
           if (this.input.down) return this.startMove('crouchJab', fx, moveCtx);
           if (this.isHoldingForward()) return this.startMove('straight', fx, moveCtx);
+          if (this.isHoldingBack()) return this.startMove('backfist', fx, moveCtx);
           return this.startMove('jab', fx, moveCtx);
         }
       } else {
@@ -1829,6 +1832,9 @@ window.StickFight = window.StickFight || {};
         fx.spawnKokusen(hitX, hitY);
       } else {
         fx.spawnHitSpark(hitX, hitY, attacker.facing, Boolean(hitData.heavy) || this.hp <= 0);
+        if (hitData.heavy && this.grounded) {
+          fx.spawnDust(this.x, this.y, attacker.facing);
+        }
         if (hitData.isThrow) {
           fx.spawnText(this.x, this.y - 138, 'AGARRADO!', '#facc15');
         } else if (sureHit && hitData.isMagic) {
@@ -1842,8 +1848,8 @@ window.StickFight = window.StickFight || {};
         blocked: false,
         kokusen: isKokusen,
         damageDealt: dmg,
-        hitstop: this.hp <= 0 ? 18 : (isKokusen ? 16 : hitData.hitstop + (isCounter ? 3 : 0)),
-        shake: this.hp <= 0 ? 14 : (isKokusen ? 16 : (hitData.heavy ? 9 : 4)),
+        hitstop: this.hp <= 0 ? 18 : (isKokusen ? 16 : hitData.hitstop + (hitData.heavy ? 2 : 0) + (isCounter ? 3 : 0)),
+        shake: this.hp <= 0 ? 15 : (isKokusen ? 17 : (hitData.heavy ? 11.5 : 5)),
       };
     }
 
