@@ -1770,11 +1770,9 @@ window.StickFight = window.StickFight || {};
       dmg = Math.round(dmg);
 
       if (hitData.leaveOneHp) {
-        dmg = Math.max(0, this.hp - 1);
-        this.hp = Math.min(this.hp, 1);
-      } else {
-        this.hp = Math.max(0, this.hp - dmg);
+        dmg = Math.max(0, this.maxHp - 1);
       }
+      this.hp = Math.max(0, this.hp - dmg);
       if (dmg > 0) this.tookDamageThisRound = true;
       if (attacker && attacker.evidence) {
         attacker.evidence.hitsLanded++;

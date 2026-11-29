@@ -407,6 +407,18 @@ test('Flawless Victory tracks damage taken and resets between rounds', () => {
   assert.strictEqual(m.p1.isFlawlessVictory(), true, 'Resetting for next round restores flawless eligibility');
 });
 
+test('leaveOneHp specials deal (maxHp - 1) damage: full HP survives at 1, damaged target dies', () => {
+  const m = makeMatch('gogo', 'subuxa');
+  const fullHit = { damage: 99, hitstun: 20, blockstun: 10, hitstop: 8, knockbackX: 8, knockbackY: 0, hitLevel: 'mid', leaveOneHp: true };
+  m.p2.receiveHit(fullHit, m.p1, m.fx, true, false);
+  assert.strictEqual(m.p2.hp, 1, 'Opponent at 100% HP should survive with 1 HP');
+
+  m.p2.reset(-1);
+  m.p2.hp = m.p2.maxHp - 5;
+  m.p2.receiveHit(fullHit, m.p1, m.fx, true, false);
+  assert.strictEqual(m.p2.hp, 0, 'Opponent below 100% HP should die immediately');
+});
+
 let passed = 0;
 let failed = 0;
 for (const t of tests) {

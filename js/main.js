@@ -681,11 +681,11 @@ window.StickFight = window.StickFight || {};
 
   const CHAR_TUTORIALS = {
     gogo: {
-      guide: 'Controle o espaço com Azul (atrai) e Vermelho (esmaga na parede). Expanda o Vazio Infinito para desacelerar o rival e use Vazio Roxo para reduzir o HP dele a 1.',
+      guide: 'Controle o espaço com Azul (atrai) e Vermelho (esmaga na parede). Expanda o Vazio Infinito para desacelerar o rival e finalize com o Vazio Roxo.',
       moves: [
         { title: 'Bola Azul (Atração)', keys: ['R'], p2Keys: ['Num4'], desc: '24 CE. Dispara esfera azul lenta que puxa o oponente em sua direção e causa dano contínuo.', anim: 'pullOrb', color: '#38bdf8' },
         { title: 'Vermelho (Repulsão)', keys: ['X', 'R'], p2Keys: ['Num5', 'Num4'], desc: '32 CE. Segure Reversa + Técnica para disparar o Vermelho rápido e esmagar o alvo contra a parede!', anim: 'pushOrb', color: '#ef4444' },
-        { title: 'Vazio Roxo (Ultimato 1x)', keys: ['S', 'R'], p2Keys: ['↓', 'Num4'], desc: 'Req 60 CE (40 no Vazio Infinito), 1x/round. Destrói obstáculos/projéteis no caminho e deixa o rival com 1 HP.', anim: 'hollowPurple', color: '#a855f7' },
+        { title: 'Vazio Roxo (Ultimato 1x)', keys: ['S', 'R'], p2Keys: ['↓', 'Num4'], desc: 'Req 60 CE (40 no Vazio Infinito), 1x/round. Destrói obstáculos no caminho e causa (100% HP - 1) de dano: só sobrevive se estiver com vida cheia!', anim: 'hollowPurple', color: '#a855f7' },
         { title: 'Vazio Infinito (Domínio)', keys: ['Frente', 'C'], p2Keys: ['Frente', 'Num6'], desc: '80 CE. Domínio fechado que reduz a velocidade do alvo. Quebra se você tomar 30 de dano ou quebrarem por fora.', anim: 'domain', color: '#38bdf8' },
         { title: 'Cura (Reversa / RCT)', keys: ['X (segurar)'], p2Keys: ['Num5 (segurar)'], desc: 'Segure Reversa para curar HP (consome CE) ou remover Cérebro Cansado.', anim: 'buff', color: '#4ade80' },
         { title: 'Domínio Simples', keys: ['C'], p2Keys: ['Num6'], desc: 'Alterna barreira anti-domínio (drena CE) para anular acertos garantidos.', anim: 'guard', color: '#c084fc' },
@@ -696,7 +696,7 @@ window.StickFight = window.StickFight || {};
       moves: [
         { title: 'Corte Foice', keys: ['R'], p2Keys: ['Num4'], desc: '12 CE. Dispara um corte veloz à frente para manter pressão à média distância.', anim: 'slash', color: '#fb7185' },
         { title: 'Flecha de Fogo', keys: ['Frente', 'R'], p2Keys: ['Frente', 'Num4'], desc: '22 CE. Carrega e dispara uma flecha flamejante de longo alcance com alto dano e knockback.', anim: 'beam', color: '#f97316' },
-        { title: 'Corte do Mundo (1x)', keys: ['S', 'R'], p2Keys: ['↓', 'Num4'], desc: 'Req 60 CE (1x/round). Surge diretamente ao redor do oponente e reduz seu HP para 1.', anim: 'worldSlash', color: '#ffffff' },
+        { title: 'Corte do Mundo (1x)', keys: ['S', 'R'], p2Keys: ['↓', 'Num4'], desc: 'Req 60 CE (1x/round). Surge diretamente no oponente causando (100% HP - 1) de dano: só sobrevive se estiver com vida cheia!', anim: 'worldSlash', color: '#ffffff' },
         { title: 'Santuário Malevolente', keys: ['Frente', 'C'], p2Keys: ['Frente', 'Num6'], desc: '80 CE. Domínio ABERTO (880px): aplica cortes a cada 1s (Toji é imune aos cortes normais). Quebra com 30 de dano.', anim: 'domain', color: '#fb7185' },
         { title: 'Cura (Reversa / RCT)', keys: ['X (segurar)'], p2Keys: ['Num5 (segurar)'], desc: 'Segure Reversa para curar HP (consome CE) ou remover Cérebro Cansado.', anim: 'buff', color: '#4ade80' },
         { title: 'Domínio Simples', keys: ['C'], p2Keys: ['Num6'], desc: 'Alterna barreira anti-domínio (drena CE) para anular acertos garantidos.', anim: 'guard', color: '#c084fc' },
