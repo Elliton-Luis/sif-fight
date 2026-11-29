@@ -572,7 +572,7 @@ window.StickFight = window.StickFight || {};
     const tLen = Math.hypot(tx, ty) || 1;
     const nx = -ty / tLen;
     const ny = tx / tLen;
-    const shHalf = isHeavy ? 15.5 : 8.6;
+    const shHalf = isHeavy ? 21.0 : 8.6;
     const hpHalf = isHeavy ? 7.8 : 5.6;
 
     const torsoColor = silhouetteOnly ? color : (
@@ -981,7 +981,7 @@ window.StickFight = window.StickFight || {};
       ctx.strokeStyle = outline;
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.arc(j.shoulder.x + f * 3, j.shoulder.y + 1, 7.6, 0, Math.PI * 2);
+      ctx.arc(j.shoulder.x + f * 5, j.shoulder.y + 1, 9.5, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
     }
