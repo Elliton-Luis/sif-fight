@@ -616,7 +616,7 @@ window.StickFight = window.StickFight || {};
           this.buffer.domain = 0;
           this.simpleDomainActive = false;
           fx.spawnText(this.x, this.y - 134, 'DOM. SIMPLES OFF', '#94a3b8');
-        } else if (this.isHoldingForward() && this.canAct()) {
+        } else if (this.isHoldingForward() && this.charDef.capabilities.expandDomain && this.canAct()) {
           this.buffer.domain = 0;
           this.tryRequestDomainExpansion(fx);
         } else if (
