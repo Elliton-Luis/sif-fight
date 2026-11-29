@@ -4,7 +4,7 @@ window.StickFight = window.StickFight || {};
   // Domains spend high CE upfront on creation, 0 CE to maintain, and allow CE recovery inside!
   const DOMAIN_ACTIVE_DRAIN = 0;
   const DOMAIN_SHRINE_SLASH_COST = 0;
-  const DOMAIN_TECH_DAMAGE_MULT = 1.3; // +30% technique power inside own Domain!
+  const DOMAIN_TECH_DAMAGE_MULT = 1.2; // +20% technique power inside own Domain!
   const CLOSED_BARRIER_RADIUS = 470;
   const OPEN_DOMAIN_RADIUS = 780;
   const OPEN_SHRINE_RADIUS = 1040; // Massive 2080px Open Malevolent Shrine!
@@ -216,6 +216,36 @@ window.StickFight = window.StickFight || {};
       }
     }
 
+    damageClosedBarrier(entry, dmg, impactX, impactY, facing, fx, heavy = false) {
+      if (!entry || entry.integrity <= 0) return;
+      entry.integrity = Math.max(0, entry.integrity - dmg);
+      if (fx) {
+        fx.spawnHitSpark(impactX, impactY, facing, heavy);
+        fx.spawnText(impactX, impactY - 26, `-${dmg} BARREIRA`, entry.owner.accent);
+      }
+      if (entry.integrity <= 0) {
+        SF.Sound.shieldBreak();
+        if (fx) fx.spawnText(impactX, impactY - 56, 'BARREIRA QUEBRADA!', '#f43f5e');
+      } else {
+        SF.Sound.hit(heavy);
+      }
+    }
+
+    /**
+     * Returns the closed domain entry if target is pressed against its physical barrier wall.
+     */
+    getClosedBarrierWall(target, pad = 16) {
+      for (const e of this.entries) {
+        if (e.isOpen || e.integrity <= 0) continue;
+        const left = Math.max(target.stageLeft, e.originX - e.radius);
+        const right = Math.min(target.stageRight, e.originX + e.radius);
+        if (Math.abs(target.x - left) <= pad || Math.abs(target.x - right) <= pad) {
+          return { entry: e, wallX: Math.abs(target.x - left) <= pad ? left : right };
+        }
+      }
+      return null;
+    }
+
     /**
      * Allows an outside fighter to attack and shatter a closed domain barrier from the outside!
      */
@@ -235,19 +265,9 @@ window.StickFight = window.StickFight || {};
 
         if ((hitsLeft || hitsRight) && hitsY) {
           const dmg = Math.max(1, Math.round((hitData.damage || 6) * 0.65));
-          e.integrity = Math.max(0, e.integrity - dmg);
           const impactX = hitsLeft ? left : right;
           const impactY = Math.min(attacker.groundY - 20, Math.max(wallTop + 20, hitBox.y + hitBox.h * 0.5));
-          if (fx) {
-            fx.spawnHitSpark(impactX, impactY, attacker.facing, Boolean(hitData.heavy));
-            fx.spawnText(impactX, impactY - 26, `-${dmg} BARREIRA`, e.owner.accent);
-          }
-          if (e.integrity <= 0) {
-            SF.Sound.shieldBreak();
-            if (fx) fx.spawnText(impactX, impactY - 56, 'BARREIRA QUEBRADA!', '#f43f5e');
-          } else {
-            SF.Sound.hit(Boolean(hitData.heavy));
-          }
+          this.damageClosedBarrier(e, dmg, impactX, impactY, attacker.facing, fx, Boolean(hitData.heavy));
           return true;
         }
       }

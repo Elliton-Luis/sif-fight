@@ -1321,10 +1321,10 @@ window.StickFight = window.StickFight || {};
         if (attacker.bodyReinforceActive) baseDmg *= BODY_REINFORCE_DMG_MULT;
       }
 
-      // Techniques are +30% stronger while attacker's Domain Expansion is active!
+      // Techniques are +20% stronger while attacker's Domain Expansion is active!
       const isTechniqueHit = Boolean(hitData.isMagic || hitData.isCursedMelee || hitData.isSummon || hitData.isDelayedFollowup);
       if (isTechniqueHit && attacker.inOwnDomain) {
-        baseDmg *= 1.3;
+        baseDmg *= 1.2;
       }
 
       // Itadori's Soul Sanctuary domain intensifies soul impact on physical hits!

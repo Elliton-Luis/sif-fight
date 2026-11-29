@@ -23,19 +23,22 @@ body {
   background: radial-gradient(circle at 50% 0%, #1a2030 0%, var(--bg-dark) 70%);
   color: var(--text-main);
   font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
-  min-height: 100vh;
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
   display: flex;
   justify-content: center;
-  align-items: center;
-  padding: 14px;
+  align-items: stretch;
+  padding: 6px 10px;
 }
 
 .game-shell {
   width: 100%;
-  max-width: 1120px;
+  height: 100%;
+  max-width: none;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 6px;
 }
 
 /* Top Bar */
@@ -178,18 +181,24 @@ body {
 /* Arena */
 .arena-wrap {
   position: relative;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   border-radius: 12px;
   overflow: hidden;
   border: 1px solid var(--bg-panel-border);
   box-shadow: 0 22px 60px rgba(0, 0, 0, 0.55);
-  background: #11141c;
+  background: #0a0d14;
 }
 
 #game-canvas {
   display: block;
   width: 100%;
-  height: auto;
-  aspect-ratio: 1100 / 560;
+  height: 100%;
+  object-fit: contain;
 }
 
 /* HUD Overlay */
@@ -405,7 +414,7 @@ body {
 
 .char-select-panel {
   width: 100%;
-  max-width: 1050px;
+  max-width: 1260px;
   max-height: 100%;
   overflow-y: auto;
   background: #121622;

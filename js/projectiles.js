@@ -238,12 +238,12 @@ window.StickFight = window.StickFight || {};
 
         const target = pr.owner === p1 ? p2 : p1;
 
-        // ===== GOGO's RED ORB (Push & Wall/Obstacle Crush!) =====
+        // ===== GOGO's RED ORB (Push & Wall/Obstacle/Barrier Crush!) =====
         if (pr.type === 'redOrb') {
-          this.updateRedOrb(pr, target, fx, stageWidth, results, obstacles);
+          this.updateRedOrb(pr, target, fx, stageWidth, results, obstacles, domains);
           if (!pr.alive || pr.life >= pr.maxLife || pr.x < -60 || pr.x > stageWidth + 60) {
             if (pr.alive && !pr.pushingTarget) {
-              pr.owner.blackFlashBonus = 0;
+              pr.owner.resetBlackFlash();
             }
             this.list.splice(i, 1);
           }
@@ -485,7 +485,7 @@ window.StickFight = window.StickFight || {};
       return results;
     }
 
-    updateRedOrb(pr, target, fx, stageWidth, results, obstacles = null) {
+    updateRedOrb(pr, target, fx, stageWidth, results, obstacles = null, domains = null) {
       // Sure-hit homing before latching onto target
       if (!pr.pushingTarget && pr.sureHit && target.state !== 'KO') {
         const dx = target.x - pr.x;
@@ -544,6 +544,14 @@ window.StickFight = window.StickFight || {};
           fx.spawnMagicExplosion(pr.x, pr.y, '#ef4444', '#fecaca');
           SF.Sound.hit(true);
           results.shake = Math.max(results.shake, 7);
+          return;
+        }
+
+        // Red Orb flying into an enemy's closed domain barrier from outside damages & detonates on it!
+        if (domains && domains.tryHitClosedBarrier(pr.owner, pBox, { damage: 14, heavy: true }, fx)) {
+          fx.spawnMagicExplosion(pr.x, pr.y, '#ef4444', '#fecaca');
+          results.shake = Math.max(results.shake, 7);
+          pr.alive = false;
         }
         return;
       }
@@ -582,8 +590,10 @@ window.StickFight = window.StickFight || {};
       pr.y = target.y - 68;
 
       const hitOb = obstacles ? obstacles.findHitObstacle(target.x, target.y, 16) : null;
+      const hitBarrier = domains ? domains.getClosedBarrierWall(target, 16) : null;
       const atWall =
         Boolean(hitOb) ||
+        Boolean(hitBarrier) ||
         (pr.facing === 1 && target.x >= target.stageRight - 6) ||
         (pr.facing === -1 && target.x <= target.stageLeft + 6);
 
@@ -613,7 +623,11 @@ window.StickFight = window.StickFight || {};
           if (hitOb && obstacles) {
             obstacles.damageObstacle(hitOb, 6, fx);
           }
-          fx.spawnText(target.x, target.y - 144, hitOb ? 'ESMAGADO NO OBSTÁCULO!' : 'ESMAGAMENTO!', '#ef4444');
+          if (hitBarrier && domains) {
+            domains.damageClosedBarrier(hitBarrier.entry, 4, hitBarrier.wallX, target.y - 72, pr.facing, fx, true);
+          }
+          const crushLabel = hitOb ? 'ESMAGADO NO OBSTÁCULO!' : (hitBarrier ? 'ESMAGADO NA BARREIRA!' : 'ESMAGAMENTO!');
+          fx.spawnText(target.x, target.y - 144, crushLabel, '#ef4444');
           fx.spawnHitSpark(target.x, target.y - 72, pr.facing, true);
           if (res) {
             results.shake = Math.max(results.shake, 7);
