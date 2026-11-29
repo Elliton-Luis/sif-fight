@@ -1887,35 +1887,146 @@ window.StickFight = window.StickFight || {};
   }
 
   function drawBaseWorldStage() {
-    // Wide 2600px urban night arena sky
-    const sky = ctx.createLinearGradient(0, -400, 0, GROUND_Y);
-    sky.addColorStop(0, '#0d111b');
-    sky.addColorStop(0.65, '#191f2f');
-    sky.addColorStop(1, '#232a3e');
+    // Layer 1: Deep Shibuya Night Sky Gradient + Stars + Moon
+    const sky = ctx.createLinearGradient(0, -420, 0, GROUND_Y);
+    sky.addColorStop(0, '#060913');
+    sky.addColorStop(0.45, '#11182c');
+    sky.addColorStop(0.85, '#1e2640');
+    sky.addColorStop(1, '#2a2438');
     ctx.fillStyle = sky;
     ctx.fillRect(-600, -600, WORLD_W + 1200, GROUND_Y + 600);
 
-    // Distant city buildings / dojo silhouettes across 2600px
-    ctx.fillStyle = 'rgba(10, 13, 22, 0.55)';
-    for (let x = 60; x < WORLD_W; x += 190) {
-      const bh = 140 + ((x * 37) % 190);
-      const bw = 95 + ((x * 13) % 65);
+    // Subtle stars
+    ctx.fillStyle = 'rgba(226, 232, 240, 0.55)';
+    for (let x = 40; x < WORLD_W; x += 130) {
+      const sy = 40 + ((x * 53) % 180);
+      const sr = (x % 3 === 0) ? 1.8 : 1.1;
+      ctx.beginPath();
+      ctx.arc(x, sy, sr, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Atmospheric Full Moon
+    const moonX = WORLD_W * 0.5;
+    const moonY = 115;
+    const moonGlow = ctx.createRadialGradient(moonX, moonY, 24, moonX, moonY, 175);
+    moonGlow.addColorStop(0, 'rgba(226, 232, 240, 0.35)');
+    moonGlow.addColorStop(0.5, 'rgba(148, 163, 184, 0.1)');
+    moonGlow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = moonGlow;
+    ctx.beginPath();
+    ctx.arc(moonX, moonY, 175, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#e2e8f0';
+    ctx.beginPath();
+    ctx.arc(moonX, moonY, 38, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Layer 2: Distant Skyscraper Silhouettes (hazy purple-blue depth)
+    ctx.fillStyle = 'rgba(15, 21, 38, 0.72)';
+    for (let x = -120; x < WORLD_W + 200; x += 165) {
+      const bh = 210 + ((x * 41) % 210);
+      const bw = 110 + ((x * 17) % 60);
       ctx.fillRect(x, GROUND_Y - bh, bw, bh);
     }
 
-    // Horizon molding
-    ctx.fillStyle = '#121621';
-    ctx.fillRect(-600, GROUND_Y - 22, WORLD_W + 1200, 22);
+    // Layer 3: Midground City Buildings + Lit Windows + Neon Signs
+    for (let x = 30; x < WORLD_W; x += 220) {
+      const bh = 150 + ((x * 29) % 175);
+      const bw = 115 + ((x * 19) % 65);
+      const by = GROUND_Y - bh;
 
-    // Asphalt / dojo street floor
+      ctx.fillStyle = '#0d121f';
+      ctx.fillRect(x, by, bw, bh);
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.14)';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(x, by, bw, bh);
+
+      // Rooftop antenna
+      if (x % 440 < 220) {
+        ctx.strokeStyle = '#334155';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(x + bw * 0.5, by);
+        ctx.lineTo(x + bw * 0.5, by - 28);
+        ctx.stroke();
+        ctx.fillStyle = '#ef4444';
+        ctx.beginPath();
+        ctx.arc(x + bw * 0.5, by - 30, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Lit apartment windows grid
+      for (let wy = by + 18; wy < GROUND_Y - 36; wy += 24) {
+        for (let wx = x + 14; wx < x + bw - 18; wx += 22) {
+          if (((wx * 7 + wy * 13) % 5) === 0) continue;
+          ctx.fillStyle = ((wx + wy) % 11 === 0) ? 'rgba(56, 189, 248, 0.35)' : 'rgba(250, 204, 21, 0.28)';
+          ctx.fillRect(wx, wy, 10, 12);
+        }
+      }
+
+      // Vertical Neon Sign on select buildings
+      if (x % 660 < 220) {
+        const neonColor = (x % 1320 < 660) ? '#38bdf8' : '#fb7185';
+        ctx.fillStyle = 'rgba(10, 14, 24, 0.9)';
+        ctx.strokeStyle = neonColor;
+        ctx.lineWidth = 1.5;
+        ctx.fillRect(x + bw - 22, by + 32, 14, 54);
+        ctx.strokeRect(x + bw - 22, by + 32, 14, 54);
+      }
+    }
+
+    // Layer 4: Sidewalk Curb, Guardrail & Streetlamps with Warm Light Cones
+    ctx.fillStyle = '#151b2b';
+    ctx.fillRect(-600, GROUND_Y - 26, WORLD_W + 1200, 26);
+    ctx.fillStyle = '#252f47';
+    ctx.fillRect(-600, GROUND_Y - 28, WORLD_W + 1200, 4);
+
+    for (let x = 260; x < WORLD_W; x += 480) {
+      // Lamp post
+      ctx.strokeStyle = '#334155';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(x, GROUND_Y - 26);
+      ctx.lineTo(x, GROUND_Y - 195);
+      ctx.lineTo(x + 26, GROUND_Y - 195);
+      ctx.stroke();
+
+      // Warm glow cone
+      const cone = ctx.createRadialGradient(x + 24, GROUND_Y - 190, 4, x + 24, GROUND_Y - 80, 160);
+      cone.addColorStop(0, 'rgba(253, 224, 71, 0.32)');
+      cone.addColorStop(0.55, 'rgba(251, 146, 60, 0.08)');
+      cone.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = cone;
+      ctx.beginPath();
+      ctx.moveTo(x + 14, GROUND_Y - 192);
+      ctx.lineTo(x + 120, GROUND_Y);
+      ctx.lineTo(x - 70, GROUND_Y);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = '#fef08a';
+      ctx.beginPath();
+      ctx.arc(x + 24, GROUND_Y - 192, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Layer 5: Asphalt Street Floor + Road Lane Dashes + Perspective Grid
     const floor = ctx.createLinearGradient(0, GROUND_Y, 0, GROUND_Y + 320);
-    floor.addColorStop(0, '#262e42');
-    floor.addColorStop(1, '#111520');
+    floor.addColorStop(0, '#273045');
+    floor.addColorStop(0.4, '#1b2233');
+    floor.addColorStop(1, '#0e131e');
     ctx.fillStyle = floor;
     ctx.fillRect(-600, GROUND_Y, WORLD_W + 1200, 400);
 
-    // Distance markers along the 2600px floor
-    ctx.strokeStyle = 'rgba(148, 163, 184, 0.16)';
+    // Road center dashed yellow markings
+    ctx.fillStyle = 'rgba(250, 204, 21, 0.24)';
+    for (let x = 80; x < WORLD_W - 80; x += 140) {
+      ctx.fillRect(x, GROUND_Y + 38, 72, 5);
+    }
+
+    // Perspective street tiles
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.14)';
     ctx.lineWidth = 1.5;
     for (let x = 100; x <= WORLD_W - 100; x += 150) {
       ctx.beginPath();
@@ -1924,15 +2035,15 @@ window.StickFight = window.StickFight || {};
       ctx.stroke();
     }
 
-    ctx.strokeStyle = 'rgba(226, 232, 240, 0.35)';
+    ctx.strokeStyle = 'rgba(226, 232, 240, 0.42)';
     ctx.lineWidth = 2.5;
     ctx.beginPath();
     ctx.moveTo(-600, GROUND_Y);
     ctx.lineTo(WORLD_W + 600, GROUND_Y);
     ctx.stroke();
 
-    // Arena edge wall markers
-    ctx.fillStyle = 'rgba(245, 158, 11, 0.55)';
+    // Arena edge energy barrier markers
+    ctx.fillStyle = 'rgba(245, 158, 11, 0.65)';
     ctx.fillRect(STAGE_LEFT - 4, GROUND_Y - 120, 8, 120);
     ctx.fillRect(STAGE_RIGHT - 4, GROUND_Y - 120, 8, 120);
   }

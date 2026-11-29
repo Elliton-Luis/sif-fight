@@ -540,12 +540,31 @@ window.StickFight = window.StickFight || {};
       ctx.fill();
     }
 
-    // Back leg & back arm
+    const skin = '#f3d2b3';
+    const skinBack = '#d8b28e';
+    const armUpperColor = silhouetteOnly ? color : (
+      charId === 'subuxa' ? '#f1f5f9' :
+      charId === 'toji' ? '#0f172a' :
+      charId === 'todo' ? skin :
+      charId === 'higuruma' ? '#0f172a' :
+      color
+    );
+    const armForeColor = silhouetteOnly ? color : (
+      charId === 'toji' || charId === 'todo' || charId === 'subuxa' ? skin :
+      armUpperColor
+    );
+    const armUpperBack = silhouetteOnly ? color : shadeColor(armUpperColor, -26);
+    const armForeBack = silhouetteOnly ? color : (
+      charId === 'toji' || charId === 'todo' || charId === 'subuxa' ? skinBack :
+      armUpperBack
+    );
+
+    // Back leg & back arm (with layered sleeve vs bare forearm)
     drawSeg(j.hip, j.bKnee, pantsBack, lw * 1.06);
     drawSeg(j.bKnee, j.bFoot, pantsBack, lw * 0.96);
     drawBoot(j.bFoot, f);
-    drawSeg(j.shoulder, j.bElbow, backColor, lw * 0.92);
-    drawSeg(j.bElbow, j.bHand, backColor, lw * 0.85);
+    drawSeg(j.shoulder, j.bElbow, armUpperBack, lw * (charId === 'subuxa' ? 1.12 : 0.92));
+    drawSeg(j.bElbow, j.bHand, armForeBack, lw * 0.84);
 
     // Sculpted Torso Polygon (broader shoulders tapering to waist)
     const tx = j.shoulder.x - j.hip.x;
@@ -698,19 +717,37 @@ window.StickFight = window.StickFight || {};
     drawSeg(j.fKnee, j.fFoot, pantsColor, lw * 0.98);
     drawBoot(j.fFoot, f);
 
-    // Head (with crisp dark outline + subtle skin/mask fill)
-    const headFill = silhouetteOnly ? color : (
-      charId === 'toji' || charId === 'todo' || charId === 'itadori' || charId === 'subuxa' || charId === 'gogo' || charId === 'megumi' || charId === 'higuruma' || charId === 'hakari' || charId === 'kashimo' || charId === 'choso'
-        ? '#f3d2b3'
-        : color
-    );
+    // Layered coat / kimono / robe hem drape below waist
+    if (!silhouetteOnly && (charId === 'subuxa' || charId === 'choso' || charId === 'hakari' || charId === 'higuruma' || charId === 'kashimo')) {
+      const hemColor = charId === 'subuxa' ? '#e2e8f0' : (charId === 'higuruma' ? '#0f172a' : shadeColor(color, -10));
+      ctx.fillStyle = hemColor;
+      ctx.strokeStyle = outline;
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(j.hip.x - 8, j.hip.y - 2);
+      ctx.lineTo(j.hip.x + 8, j.hip.y - 2);
+      ctx.lineTo(j.hip.x + 11 - f * 3, j.hip.y + 15);
+      ctx.lineTo(j.hip.x - 11 - f * 3, j.hip.y + 15);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // Head (with crisp dark outline + subtle cheek shadow crescent)
+    const headFill = silhouetteOnly ? color : skin;
     ctx.fillStyle = headFill;
     ctx.beginPath();
     ctx.arc(j.head.x, j.head.y, BONES.headRadius, 0, Math.PI * 2);
     ctx.fill();
     if (!silhouetteOnly) {
+      ctx.fillStyle = 'rgba(180, 120, 80, 0.22)';
+      ctx.beginPath();
+      ctx.arc(j.head.x - f * 2, j.head.y + 1, BONES.headRadius - 1, f > 0 ? Math.PI * 0.55 : -Math.PI * 0.45, f > 0 ? Math.PI * 1.45 : Math.PI * 0.45);
+      ctx.fill();
       ctx.strokeStyle = outline;
       ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(j.head.x, j.head.y, BONES.headRadius, 0, Math.PI * 2);
       ctx.stroke();
     }
 
@@ -938,9 +975,23 @@ window.StickFight = window.StickFight || {};
       }
     }
 
-    // Front arm
-    drawSeg(j.shoulder, j.fElbow, color, lw * 0.95);
-    drawSeg(j.fElbow, j.fHand, color, lw * 0.88);
+    // Front arm (with layered sleeve vs bare forearm + cuffs)
+    drawSeg(j.shoulder, j.fElbow, armUpperColor, lw * (charId === 'subuxa' ? 1.15 : 0.96));
+    drawSeg(j.fElbow, j.fHand, armForeColor, lw * 0.88);
+    if (!silhouetteOnly && charId === 'higuruma') {
+      // Crisp white shirt cuff at wrist
+      ctx.fillStyle = '#f8fafc';
+      ctx.beginPath();
+      ctx.arc(j.fHand.x - f * 2, j.fHand.y, 4.2, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (!silhouetteOnly && charId === 'todo') {
+      // Purple wrist wrap
+      ctx.strokeStyle = '#a78bfa';
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.arc(j.fHand.x, j.fHand.y, 4.2, 0, Math.PI * 2);
+      ctx.stroke();
+    }
 
     // Subuxa wrist cursed markings
     if (!silhouetteOnly && charId === 'subuxa') {

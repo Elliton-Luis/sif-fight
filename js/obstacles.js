@@ -17,13 +17,13 @@ window.StickFight = window.StickFight || {};
     reset() {
       const g = this.groundY;
       this.list = [
-        { id: 'rock1', type: 'rock', x: 520, y: g, w: 74, h: 56, hp: 22, maxHp: 22, hitCooldown: 0, alive: true },
-        { id: 'car1', type: 'car', x: 1080, y: g, w: 136, h: 58, hp: 30, maxHp: 30, color: '#3b82f6', hitCooldown: 0, alive: true },
-        { id: 'rock2', type: 'rock', x: 1580, y: g, w: 68, h: 48, hp: 20, maxHp: 20, hitCooldown: 0, alive: true },
-        { id: 'car2', type: 'car', x: 2000, y: g, w: 136, h: 58, hp: 30, maxHp: 30, color: '#10b981', hitCooldown: 0, alive: true },
-        { id: 'rock3', type: 'rock', x: 2420, y: g, w: 68, h: 48, hp: 20, maxHp: 20, hitCooldown: 0, alive: true },
-        { id: 'car3', type: 'car', x: 2920, y: g, w: 136, h: 58, hp: 30, maxHp: 30, color: '#ef4444', hitCooldown: 0, alive: true },
-        { id: 'rock4', type: 'rock', x: 3480, y: g, w: 74, h: 56, hp: 22, maxHp: 22, hitCooldown: 0, alive: true },
+        { id: 'rock1', type: 'rock', x: 520, y: g, w: 78, h: 58, hp: 22, maxHp: 22, hitCooldown: 0, alive: true },
+        { id: 'car1', type: 'car', x: 1080, y: g, w: 196, h: 86, hp: 36, maxHp: 36, color: '#3b82f6', hitCooldown: 0, alive: true },
+        { id: 'rock2', type: 'rock', x: 1580, y: g, w: 72, h: 52, hp: 20, maxHp: 20, hitCooldown: 0, alive: true },
+        { id: 'car2', type: 'car', x: 2000, y: g, w: 196, h: 86, hp: 36, maxHp: 36, color: '#10b981', hitCooldown: 0, alive: true },
+        { id: 'rock3', type: 'rock', x: 2420, y: g, w: 72, h: 52, hp: 20, maxHp: 20, hitCooldown: 0, alive: true },
+        { id: 'car3', type: 'car', x: 2920, y: g, w: 196, h: 86, hp: 36, maxHp: 36, color: '#ef4444', hitCooldown: 0, alive: true },
+        { id: 'rock4', type: 'rock', x: 3480, y: g, w: 78, h: 58, hp: 22, maxHp: 22, hitCooldown: 0, alive: true },
       ];
     }
 
@@ -131,52 +131,72 @@ window.StickFight = window.StickFight || {};
       const left = ob.x - ob.w * 0.5;
       const top = ob.y - ob.h;
       const dmgPct = ob.hp / ob.maxHp;
+      const bodyTop = top + ob.h * 0.36;
+      const bodyH = ob.h * 0.48;
 
       // Ground shadow
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.5)';
       ctx.beginPath();
-      ctx.ellipse(ob.x, ob.y + 3, ob.w * 0.52, 7, 0, 0, Math.PI * 2);
+      ctx.ellipse(ob.x, ob.y + 4, ob.w * 0.52, 9, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // Car body
+      // Car lower chassis
       ctx.fillStyle = ob.color;
-      ctx.strokeStyle = '#0f172a';
-      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = '#090d16';
+      ctx.lineWidth = 3;
       ctx.beginPath();
-      ctx.roundRect(left, top + 20, ob.w, 28, 6);
+      ctx.roundRect(left, bodyTop, ob.w, bodyH, 8);
       ctx.fill();
+      ctx.stroke();
+
+      // Metallic bumper & door seam
+      ctx.strokeStyle = 'rgba(15, 23, 42, 0.55)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(ob.x, bodyTop + 3);
+      ctx.lineTo(ob.x, bodyTop + bodyH - 4);
       ctx.stroke();
 
       // Cabin / roof
       ctx.fillStyle = '#1e293b';
       ctx.beginPath();
-      ctx.moveTo(left + 26, top + 22);
-      ctx.lineTo(left + 44, top + 2);
-      ctx.lineTo(left + ob.w - 38, top + 2);
-      ctx.lineTo(left + ob.w - 18, top + 22);
+      ctx.moveTo(left + ob.w * 0.18, bodyTop + 2);
+      ctx.lineTo(left + ob.w * 0.31, top + 2);
+      ctx.lineTo(left + ob.w * 0.72, top + 2);
+      ctx.lineTo(left + ob.w * 0.86, bodyTop + 2);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
 
       // Windows
-      ctx.fillStyle = 'rgba(186, 230, 253, 0.55)';
+      ctx.fillStyle = 'rgba(186, 230, 253, 0.6)';
       ctx.beginPath();
-      ctx.moveTo(left + 34, top + 20);
-      ctx.lineTo(left + 47, top + 6);
-      ctx.lineTo(left + ob.w - 41, top + 6);
-      ctx.lineTo(left + ob.w - 26, top + 20);
+      ctx.moveTo(left + ob.w * 0.23, bodyTop - 1);
+      ctx.lineTo(left + ob.w * 0.34, top + 7);
+      ctx.lineTo(left + ob.w * 0.69, top + 7);
+      ctx.lineTo(left + ob.w * 0.80, bodyTop - 1);
       ctx.closePath();
       ctx.fill();
 
-      // Wheels
-      ctx.fillStyle = '#09090b';
-      ctx.strokeStyle = '#94a3b8';
-      ctx.lineWidth = 2;
-      for (const wx of [left + 28, left + ob.w - 28]) {
+      // Headlight & taillight
+      ctx.fillStyle = '#fef08a';
+      ctx.fillRect(left + ob.w - 9, bodyTop + 8, 7, 10);
+      ctx.fillStyle = '#ef4444';
+      ctx.fillRect(left + 2, bodyTop + 8, 7, 10);
+
+      // Wheels & rims
+      for (const wx of [left + ob.w * 0.21, left + ob.w * 0.79]) {
+        ctx.fillStyle = '#09090b';
+        ctx.strokeStyle = '#64748b';
+        ctx.lineWidth = 2.5;
         ctx.beginPath();
-        ctx.arc(wx, ob.y - 10, 11, 0, Math.PI * 2);
+        ctx.arc(wx, ob.y - 14, 15, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
+        ctx.fillStyle = '#cbd5e1';
+        ctx.beginPath();
+        ctx.arc(wx, ob.y - 14, 6, 0, Math.PI * 2);
+        ctx.fill();
       }
 
       // Cracks when damaged

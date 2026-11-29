@@ -184,14 +184,14 @@ test('Choso: blood orbs cap at 3, Supernova progressive damage, and poison non-i
   assert.strictEqual(m.p1.startMove('supernova', m.fx, { opponent: m.p2, entities: m.entities }), false);
   assert.strictEqual(m.p1.energy, 100);
 
-  // Spawn 3 blood orbs near opponent
-  m.p1.x = 1800;
-  m.p2.x = 1890;
+  // Spawn 3 blood orbs near opponent (clear of car2 at x=2000)
+  m.p1.x = 1740;
+  m.p2.x = 1830;
   for (let i = 0; i < 3; i++) {
-    m.entities.spawnBloodOrb(m.p1, 1850, 418, m.p2);
+    m.entities.spawnBloodOrb(m.p1, 1790, 418, m.p2);
   }
   assert.strictEqual(m.entities.countByType(m.p1, 'bloodOrb'), 3);
-  assert.strictEqual(m.entities.spawnBloodOrb(m.p1, 1850, 418, m.p2), false, 'Max 3 blood orbs');
+  assert.strictEqual(m.entities.spawnBloodOrb(m.p1, 1790, 418, m.p2), false, 'Max 3 blood orbs');
 
   const hpBefore = m.p2.hp;
   m.entities.triggerSupernova(m.p1, m.fx);
