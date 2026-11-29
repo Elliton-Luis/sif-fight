@@ -903,21 +903,35 @@ window.StickFight = window.StickFight || {};
         ctx.lineTo(hx + 7 * f, hy + 6);
         ctx.stroke();
       } else if (charId === 'megumi') {
-        // Sharp wild dark sea-urchin spikes
+        // Full spiky sea-urchin hair radiating around the entire head
+        drawEyes('#10b981');
         ctx.fillStyle = '#0f172a';
+        ctx.strokeStyle = '#334155';
+        ctx.lineWidth = 1.2;
         ctx.beginPath();
-        ctx.moveTo(hx - 12, hy - 2);
-        ctx.lineTo(hx - 20, hy - 11);
-        ctx.lineTo(hx - 10, hy - 10);
-        ctx.lineTo(hx - 13, hy - 23);
-        ctx.lineTo(hx - 2, hy - 14);
-        ctx.lineTo(hx + 5, hy - 24);
-        ctx.lineTo(hx + 9, hy - 13);
-        ctx.lineTo(hx + 19, hy - 14);
-        ctx.lineTo(hx + 12, hy - 4);
+        ctx.moveTo(hx - 9 * f, hy + 7);
+        ctx.lineTo(hx - 19 * f, hy + 6);
+        ctx.lineTo(hx - 12 * f, hy + 1);
+        ctx.lineTo(hx - 23 * f, hy - 4);
+        ctx.lineTo(hx - 12 * f, hy - 6);
+        ctx.lineTo(hx - 22 * f, hy - 14);
+        ctx.lineTo(hx - 10 * f, hy - 12);
+        ctx.lineTo(hx - 14 * f, hy - 26);
+        ctx.lineTo(hx - 3 * f, hy - 16);
+        ctx.lineTo(hx + 2 * f, hy - 27);
+        ctx.lineTo(hx + 7 * f, hy - 16);
+        ctx.lineTo(hx + 16 * f, hy - 23);
+        ctx.lineTo(hx + 11 * f, hy - 11);
+        ctx.lineTo(hx + 20 * f, hy - 11);
+        ctx.lineTo(hx + 12 * f, hy - 5);
+        ctx.lineTo(hx + 15 * f, hy - 1);
+        ctx.lineTo(hx + 7 * f, hy - 5);
+        ctx.lineTo(hx + 2 * f, hy - 3);
+        ctx.lineTo(hx - 4 * f, hy - 6);
+        ctx.lineTo(hx - 7 * f, hy + 2);
         ctx.closePath();
         ctx.fill();
-        drawEyes('#10b981');
+        ctx.stroke();
       } else if (charId === 'kashimo') {
         // Twin cyan lightning hair buns + electric eye markings
         ctx.fillStyle = '#67e8f9';
