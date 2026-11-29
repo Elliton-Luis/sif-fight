@@ -108,7 +108,7 @@ window.StickFight = window.StickFight || {};
 
     itadori: {
       id: 'itadori',
-      name: 'ITADORI',
+      name: 'ITADURI',
       title: 'Combate Físico & Alma',
       color: '#ffedd5',
       accent: '#fb923c',
@@ -157,7 +157,7 @@ window.StickFight = window.StickFight || {};
 
     todo: {
       id: 'todo',
-      name: 'TODO',
+      name: 'TODÃO',
       title: 'Manipulação Espacial',
       color: '#e0e7ff',
       accent: '#a78bfa',
@@ -202,7 +202,7 @@ window.StickFight = window.StickFight || {};
 
     megumi: {
       id: 'megumi',
-      name: 'MEGUMI',
+      name: 'MEGUME',
       title: 'Dez Sombras',
       color: '#d1fae5',
       accent: '#10b981',
@@ -252,7 +252,7 @@ window.StickFight = window.StickFight || {};
 
     kashimo: {
       id: 'kashimo',
-      name: 'KASHIMO',
+      name: 'KAXIMO',
       title: 'Deus do Relâmpago',
       color: '#cffafe',
       accent: '#22d3ee',
@@ -302,7 +302,7 @@ window.StickFight = window.StickFight || {};
 
     choso: {
       id: 'choso',
-      name: 'CHOSO',
+      name: 'CHOZO',
       title: 'Manipulação de Sangue',
       color: '#fecdd3',
       accent: '#dc2626',
@@ -349,7 +349,7 @@ window.StickFight = window.StickFight || {};
 
     higuruma: {
       id: 'higuruma',
-      name: 'HIGURUMA',
+      name: 'HIGURU',
       title: 'O Julgamento',
       color: '#e2e8f0',
       accent: '#eab308',
@@ -406,7 +406,7 @@ window.StickFight = window.StickFight || {};
 
     hakari: {
       id: 'hakari',
-      name: 'HAKARI',
+      name: 'HACARI',
       title: 'O Apostador',
       color: '#bbf7d0',
       accent: '#22c55e',
@@ -461,7 +461,7 @@ window.StickFight = window.StickFight || {};
 
     toji: {
       id: 'toji',
-      name: 'TOJI',
+      name: 'TOGI',
       title: 'Restrição Celestial',
       color: '#cbd5e1',
       accent: '#94a3b8',
