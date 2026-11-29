@@ -822,6 +822,8 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
+  text-align: center;
+  white-space: pre-line;
   pointer-events: none;
   z-index: 6;
   font-size: clamp(2.4rem, 5vw, 4.2rem);
@@ -833,6 +835,11 @@ body {
   opacity: 0;
   transform: scale(1.25);
   transition: opacity 0.18s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.banner.flawless {
+  color: #fde047;
+  text-shadow: 0 6px 0 rgba(0, 0, 0, 0.75), 0 0 34px rgba(250, 204, 21, 0.95), 0 0 60px rgba(245, 158, 11, 0.65);
 }
 
 .banner.show {

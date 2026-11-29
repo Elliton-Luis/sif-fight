@@ -396,6 +396,17 @@ test('Domain breaks at 30 owner damage & triggers Burnout; Higuruma Judgment has
   assert.strictEqual(mh.domains.submitJudgmentInput(mh.p2, { punch: true }, mh.fx, null), true, 'Should accept input after grace period');
 });
 
+test('Flawless Victory tracks damage taken and resets between rounds', () => {
+  const m = makeMatch('gogo', 'itadori');
+  assert.strictEqual(m.p1.isFlawlessVictory(), true, 'Fresh fighter starts flawless');
+  m.p1.receiveHit({ damage: 8, hitstun: 10, blockstun: 6, hitstop: 3, knockbackX: 2, knockbackY: 0, hitLevel: 'mid' }, m.p2, m.fx, false, false);
+  assert.strictEqual(m.p1.isFlawlessVictory(), false, 'Taking damage invalidates flawless victory');
+  m.p1.hp = m.p1.maxHp;
+  assert.strictEqual(m.p1.isFlawlessVictory(), false, 'Healing back to full HP does not restore flawless victory');
+  m.p1.reset(1);
+  assert.strictEqual(m.p1.isFlawlessVictory(), true, 'Resetting for next round restores flawless eligibility');
+});
+
 let passed = 0;
 let failed = 0;
 for (const t of tests) {

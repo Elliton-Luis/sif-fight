@@ -611,10 +611,14 @@ window.StickFight = window.StickFight || {};
       ? `VITÓRIA DE P1 — ${p1.name}!`
       : (p2.roundsWon > p1.roundsWon ? `VITÓRIA DE ${p2Label}!` : 'EMPATE!');
     ui.mrTitle.textContent = winnerText;
+    const flawlessNote = (p1.flawlessWins > 0 || p2.flawlessWins > 0)
+      ? `<div style="width:100%;margin-top:8px;font-size:0.95rem;color:#fde047;font-weight:800;letter-spacing:0.06em;">★ FLAWLESS VICTORY: P1 (${p1.flawlessWins || 0}) · ${mode === 'cpu' ? 'CPU' : 'P2'} (${p2.flawlessWins || 0})</div>`
+      : '';
     ui.mrScore.innerHTML = `
       <span style="color:${p1.accent}">P1 (${p1.name})</span>
       <span class="mr-num">${p1.roundsWon} × ${p2.roundsWon}</span>
       <span style="color:${p2.accent}">${p2Label}</span>
+      ${flawlessNote}
     `;
     ui.mrSub.textContent = 'Voltando ao menu em 4s...';
     ui.matchResultOverlay.classList.add('open');
@@ -1241,15 +1245,18 @@ window.StickFight = window.StickFight || {};
     ui.p2Name.style.color = p2.accent;
   }
 
-  function showBanner(text, autoHideFrames = 0) {
+  function showBanner(text, autoHideFrames = 0, flawless = false) {
     ui.banner.textContent = text;
     ui.banner.classList.toggle('show', Boolean(text));
+    ui.banner.classList.toggle('flawless', Boolean(text && flawless));
     bannerTimer = autoHideFrames;
   }
 
   function startMatch() {
     p1.roundsWon = 0;
     p2.roundsWon = 0;
+    p1.flawlessWins = 0;
+    p2.flawlessWins = 0;
     roundNumber = 1;
     updateRoundDots();
     startRound();
@@ -1400,13 +1407,18 @@ window.StickFight = window.StickFight || {};
     domains.clear();
 
     const suffix = reason ? `${reason}! ` : '';
+    const flawless = Boolean(winner && winner.isFlawlessVictory());
 
-    if (winner === p1) {
-      p1.roundsWon++;
-      showBanner(p1.roundsWon >= 2 ? `${p1.name} VENCEU!` : `${suffix}K.O.`);
-    } else if (winner === p2) {
-      p2.roundsWon++;
-      showBanner(p2.roundsWon >= 2 ? `${p2.name} VENCEU!` : `${suffix}K.O.`);
+    if (winner === p1 || winner === p2) {
+      winner.roundsWon++;
+      if (flawless) {
+        winner.flawlessWins = (winner.flawlessWins || 0) + 1;
+        fx.spawnText(winner.x, winner.y - 148, 'FLAWLESS VICTORY!', '#fde047');
+        const mainText = winner.roundsWon >= 2 ? `${winner.name} VENCEU!` : `${suffix}K.O.`;
+        showBanner(`${mainText}\nFLAWLESS VICTORY!`, 0, true);
+      } else {
+        showBanner(winner.roundsWon >= 2 ? `${winner.name} VENCEU!` : `${suffix}K.O.`);
+      }
     } else {
       showBanner('EMPATE!');
     }
@@ -1581,6 +1593,8 @@ window.StickFight = window.StickFight || {};
         p1.energy = Math.min(p1.maxEnergy, p1.energy + 0.18);
       }
     } else if (roundPhase === 'FIGHT') {
+      if (p1.hp < p1.maxHp) p1.tookDamageThisRound = true;
+      if (p2.hp < p2.maxHp) p2.tookDamageThisRound = true;
       const p1Dead = p1.hp <= 0 || (p1.hasCursedEnergy() && p1.energy <= 0);
       const p2Dead = p2.hp <= 0 || (p2.hasCursedEnergy() && p2.energy <= 0);
       if (p1Dead && p2Dead) {

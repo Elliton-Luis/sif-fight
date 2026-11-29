@@ -80,6 +80,7 @@ window.StickFight = window.StickFight || {};
       this.grounded = true;
 
       this.hp = this.maxHp;
+      this.tookDamageThisRound = false;
       this.stamina = this.maxStamina;
       this.energy = this.hasCursedEnergy() ? 35 : 0;
       this.reserveEnergy = this.maxReserve;
@@ -262,6 +263,11 @@ window.StickFight = window.StickFight || {};
 
     isDomainShielding() {
       return this.simpleDomainActive && this.energy > 0 && this.state !== 'KO';
+    }
+
+    /** Returns true when the fighter ends a round at full HP without having taken any damage. */
+    isFlawlessVictory() {
+      return this.hp >= this.maxHp && !this.tookDamageThisRound;
     }
 
     isBlocking(hitLevel, sureHit = false, attacker = null) {
@@ -1654,6 +1660,7 @@ window.StickFight = window.StickFight || {};
         let chip = Math.max(1, Math.round(hitData.damage * 0.15));
         if (this.bodyReinforceActive) chip = Math.max(1, Math.round(chip * BODY_REINFORCE_DEF_MULT));
         this.hp = Math.max(1, this.hp - chip);
+        if (chip > 0) this.tookDamageThisRound = true;
         this.state = this.input.down ? 'CROUCH_BLOCK' : 'BLOCK';
         this.stateFrame = 0;
         this.blockstunFrames = hitData.blockstun;
@@ -1768,6 +1775,7 @@ window.StickFight = window.StickFight || {};
       } else {
         this.hp = Math.max(0, this.hp - dmg);
       }
+      if (dmg > 0) this.tookDamageThisRound = true;
       if (attacker && attacker.evidence) {
         attacker.evidence.hitsLanded++;
         attacker.evidence.damageDealt += dmg;
