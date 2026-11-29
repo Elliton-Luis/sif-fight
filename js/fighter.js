@@ -1498,7 +1498,7 @@ window.StickFight = window.StickFight || {};
 
         if (this.buffer.special > 0) {
           let desired = this.grounded
-            ? (this.input.down ? 'doubleSweep' : (this.isHoldingForward() ? 'heavyStraight' : 'uppercut'))
+            ? (this.input.down ? 'doubleSweep' : (this.isHoldingForward() ? 'heavyStraight' : (this.isHoldingBack() ? 'axeKick' : 'uppercut')))
             : 'diveKick';
           if (cancels.includes(desired)) {
             this.buffer.special = 0;
@@ -1508,7 +1508,7 @@ window.StickFight = window.StickFight || {};
         }
         if (this.buffer.kick > 0) {
           let desired = this.grounded
-            ? (this.input.down ? (m.nextKick === 'doubleSweep' ? 'doubleSweep' : 'sweep') : (m.nextKick || 'doubleKick'))
+            ? (this.input.down ? (m.nextKick === 'doubleSweep' ? 'doubleSweep' : 'sweep') : (this.isHoldingBack() ? 'heavyKick' : (m.nextKick || 'doubleKick')))
             : (this.input.down ? 'flyingKick' : 'faceFlyingKick');
           if (cancels.includes(desired)) {
             this.buffer.kick = 0;
@@ -1516,10 +1516,15 @@ window.StickFight = window.StickFight || {};
             return;
           }
         }
-        if (this.buffer.punch > 0 && m.nextPunch && cancels.includes(m.nextPunch)) {
-          this.buffer.punch = 0;
-          this.startMove(m.nextPunch, fx, moveCtx);
-          return;
+        if (this.buffer.punch > 0) {
+          let desired = this.grounded
+            ? (this.isHoldingBack() ? 'backfist' : (m.nextPunch || 'straight'))
+            : 'airLight';
+          if (cancels.includes(desired)) {
+            this.buffer.punch = 0;
+            this.startMove(desired, fx, moveCtx);
+            return;
+          }
         }
       }
 
@@ -1890,15 +1895,27 @@ window.StickFight = window.StickFight || {};
       if (this.state === 'ATTACK' && this.currentMove) {
         const m = this.currentMove;
         if (m.hits) {
-          if (this.stateFrame < m.hits[0].start) return L[m.windupPose] || L.idle;
+          if (this.stateFrame < m.hits[0].start) {
+            const t = Math.min(1, this.stateFrame / Math.max(1, m.hits[0].start));
+            return SF.Poses.lerpPose(L.idle, L[m.windupPose] || L.idle, t);
+          }
           for (let i = 0; i < m.hits.length; i++) {
             const h = m.hits[i];
-            if (this.stateFrame >= h.start && this.stateFrame < h.end + 3) return L[h.pose] || L.idle;
+            if (this.stateFrame >= h.start && this.stateFrame <= h.end + 2) return L[h.pose] || L.idle;
+            const next = m.hits[i + 1];
+            if (next && this.stateFrame > h.end + 2 && this.stateFrame < next.start) {
+              const span = Math.max(1, next.start - (h.end + 2));
+              const t = (this.stateFrame - (h.end + 2)) / span;
+              return SF.Poses.lerpPose(L[h.pose] || L.idle, L[next.pose] || L.idle, t);
+            }
           }
-          if (this.stateFrame < m.hits[m.hits.length - 1].start) return L[m.windupPose] || L.idle;
           return m.crouchMove ? L.crouch : L.idle;
         }
-        if (this.stateFrame < m.startup) return L[m.windupPose] || L.idle;
+        if (this.stateFrame < m.startup) {
+          const base = this.grounded ? (m.crouchMove ? L.crouch : L.idle) : L.jumpRise;
+          const t = Math.min(1, this.stateFrame / Math.max(1, m.startup));
+          return SF.Poses.lerpPose(base, L[m.windupPose] || L.idle, t);
+        }
         if (this.stateFrame < m.startup + m.active + 2) return L[m.activePose] || L.idle;
         return this.grounded ? (this.input.down || m.crouchMove ? L.crouch : L.idle) : L.jumpFall;
       }
@@ -1907,7 +1924,9 @@ window.StickFight = window.StickFight || {};
 
       if (this.state === 'WALK') {
         const blend = (Math.sin(this.walkCycle) + 1) * 0.5;
-        return SF.Poses.lerpPose(L.walkA, L.walkB, blend);
+        const walk = SF.Poses.lerpPose(L.walkA, L.walkB, blend);
+        walk.hipY -= Math.abs(Math.cos(this.walkCycle)) * 2.4;
+        return walk;
       }
 
       const idle = SF.Poses.clonePose(L.idle);
@@ -1935,18 +1954,22 @@ window.StickFight = window.StickFight || {};
 
     updatePose(fx) {
       const target = this.getTargetPose();
-      let speed = 0.32;
+      let speed = 0.28;
       if (this.state === 'ATTACK' && this.currentMove) {
         const m = this.currentMove;
         if (m.hits) {
           for (const h of m.hits) {
-            if (this.stateFrame >= h.start && this.stateFrame <= h.end) { speed = 0.72; break; }
+            if (this.stateFrame >= h.start && this.stateFrame <= h.end) { speed = 0.62; break; }
           }
         } else if (this.stateFrame >= m.startup && this.stateFrame <= m.startup + m.active) {
-          speed = 0.72;
+          speed = 0.62;
+        } else if (this.stateFrame > (m.startup || 0) + (m.active || 0)) {
+          speed = 0.22; // Smooth follow-through recovery
         }
       } else if (this.state === 'HITSTUN' || this.state === 'DASH') {
-        speed = 0.55;
+        speed = 0.52;
+      } else if (this.state === 'WALK') {
+        speed = 0.42;
       }
 
       this.pose = SF.Poses.lerpPose(this.pose, target, speed);

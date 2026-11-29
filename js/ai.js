@@ -205,21 +205,40 @@ window.StickFight = window.StickFight || {};
       }
       if (this.reactionDelay > 0) this.reactionDelay--;
 
-      // Combo follow-ups on hit (scaled by difficulty)
-      if (me.state === 'ATTACK' && me.moveHasHit && me.currentMove) {
-        if (me.moveName === 'jab' && Math.random() < cfg.comboChance) {
-          out.punch = true;
-          return out;
-        }
-        if (me.moveName === 'straight' && Math.random() < cfg.comboChance * 0.95) {
-          const r = Math.random();
-          if (r < 0.4) out.punch = true;
-          else if (r < 0.75) out.kick = true;
+      // Combo follow-ups on hit (scaled by difficulty, rich chains)
+      if (me.state === 'ATTACK' && me.moveHasHit && me.currentMove && Math.random() < cfg.comboChance) {
+        const r = Math.random();
+        if (me.moveName === 'jab' || me.moveName === 'backfist') {
+          if (r < 0.45) out.punch = true;
+          else if (r < 0.8) { out[fwdKey] = true; out.kick = true; }
           else out.special = true;
           return out;
         }
-        if (me.moveName === 'frontKick' && Math.random() < cfg.comboChance * 0.88) {
+        if (me.moveName === 'straight') {
+          if (r < 0.35) out.punch = true;
+          else if (r < 0.68) { out[fwdKey] = true; out.kick = true; }
+          else if (r < 0.85) { out[backKey] = true; out.special = true; }
+          else out.special = true;
+          return out;
+        }
+        if (me.moveName === 'crouchJab') {
+          out.down = true;
           out.kick = true;
+          return out;
+        }
+        if (me.moveName === 'frontKick' || me.moveName === 'doubleKick') {
+          if (r < 0.55) { out[backKey] = true; out.kick = true; }
+          else out.special = true;
+          return out;
+        }
+        if (me.moveName === 'hook' || me.moveName === 'axeKick') {
+          if (r < 0.55) out.special = true;
+          else { out.down = true; out.special = true; }
+          return out;
+        }
+        if (me.moveName === 'sweep') {
+          out.down = true;
+          out.special = true;
           return out;
         }
       }
