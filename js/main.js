@@ -781,7 +781,7 @@ window.StickFight = window.StickFight || {};
       if (obRes.hitstop > 0) hitstopFrames = Math.max(hitstopFrames, obRes.hitstop);
       if (obRes.shake > 0) shakeMag = Math.max(shakeMag, obRes.shake);
 
-      const sumRes = summons.update(p1, p2, fx, projectiles, GROUND_Y, STAGE_LEFT, STAGE_RIGHT);
+      const sumRes = summons.update(p1, p2, fx, projectiles, GROUND_Y, STAGE_LEFT, STAGE_RIGHT, domains);
       if (sumRes.hitstop > 0) hitstopFrames = Math.max(hitstopFrames, sumRes.hitstop);
       if (sumRes.shake > 0) shakeMag = Math.max(shakeMag, sumRes.shake);
 
@@ -818,9 +818,12 @@ window.StickFight = window.StickFight || {};
     } else if (roundPhase === 'FIGHT') {
       const p1Dead = p1.hp <= 0 || p1.energy <= 0;
       const p2Dead = p2.hp <= 0 || p2.energy <= 0;
-      if (p1Dead && p2Dead) finishRound(null);
-      else if (p2Dead) finishRound(p1, p2.energy <= 0 ? 'EXAUSTÃO' : '');
-      else if (p1Dead) finishRound(p2, p1.energy <= 0 ? 'EXAUSTÃO' : '');
+      if (p1Dead && p2Dead) {
+        finishRound(null);
+      } else if ((p1Dead || p2Dead) && !summons.hasActiveBull()) {
+        if (p2Dead) finishRound(p1, p2.energy <= 0 ? 'EXAUSTÃO' : '');
+        else finishRound(p2, p1.energy <= 0 ? 'EXAUSTÃO' : '');
+      }
     }
 
     // Update dynamic camera: zooms out smoothly as fighters move apart!

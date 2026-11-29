@@ -32,34 +32,45 @@ window.StickFight = window.StickFight || {};
       return c;
     }
 
+    hasActiveBull() {
+      return this.list.some((s) => s.alive && s.type === 'bull');
+    }
+
     spawn(owner, type, groundY, maxSummons = 2) {
-      // Enforce max active summons per owner (removes oldest if at cap for rabbits, or blocks)
+      if (type === 'random') {
+        const pool = ['dog', 'nue', 'bull'];
+        type = pool[Math.floor(Math.random() * pool.length)];
+      }
+
+      // Enforce max active summons per owner
       if (type !== 'rabbits' && this.countByOwner(owner) >= maxSummons) {
         return false;
       }
 
       if (type === 'dog') {
+        // Wolf spawns behind Megumi and leaps OVER his head to attack!
         this.list.push({
           owner,
           type: 'dog',
           facing: owner.facing,
-          x: owner.x + owner.facing * 42,
+          x: owner.x - owner.facing * 48,
           y: groundY,
-          vx: owner.facing * 7.8,
-          vy: 0,
-          w: 48,
-          h: 34,
-          hp: 10,
-          maxHp: 10,
-          damage: 9,
-          hitstun: 16,
-          blockstun: 10,
-          hitstop: 5,
-          knockbackX: 6.5,
-          knockbackY: -2.5,
+          vx: owner.facing * 10.2,
+          vy: -14.2,
+          grounded: false,
+          w: 64,
+          h: 40,
+          hp: 16,
+          maxHp: 16,
+          damage: 22,
+          hitstun: 20,
+          blockstun: 12,
+          hitstop: 7,
+          knockbackX: 9.0,
+          knockbackY: -4.5,
           hitLevel: 'mid',
           life: 0,
-          maxLife: 180, // 3 seconds
+          maxLife: 170,
           hasHit: false,
           alive: true,
         });
@@ -67,27 +78,61 @@ window.StickFight = window.StickFight || {};
       }
 
       if (type === 'nue') {
+        // Red Owl flies overhead and drops a lightning bolt on the opponent's position!
         this.list.push({
           owner,
           type: 'nue',
           facing: owner.facing,
-          x: owner.x + owner.facing * 24,
-          y: owner.y - 165,
-          vx: owner.facing * 8.6,
-          vy: 3.4,
-          w: 54,
-          h: 36,
-          hp: 12,
-          maxHp: 12,
-          damage: 12,
-          hitstun: 22, // Short electric stun
-          blockstun: 12,
-          hitstop: 6,
-          knockbackX: 7.5,
-          knockbackY: -3.5,
+          x: owner.x - owner.facing * 30,
+          y: groundY - 220,
+          vx: owner.facing * 10.5,
+          vy: 0,
+          w: 72,
+          h: 44,
+          hp: 18,
+          maxHp: 18,
+          damage: 26,
+          hitstun: 26,
+          blockstun: 14,
+          hitstop: 8,
+          knockbackX: 8.5,
+          knockbackY: -5.5,
           hitLevel: 'overhead',
+          strikeX: null,
+          lightningFired: false,
           life: 0,
-          maxLife: 130,
+          maxLife: 85,
+          hasHit: false,
+          alive: true,
+        });
+        return true;
+      }
+
+      if (type === 'bull') {
+        // Piercing Ox charges straight across the stage: HITKILL to ANYONE in its path (even Megumi)!
+        this.list.push({
+          owner,
+          type: 'bull',
+          facing: owner.facing,
+          x: owner.x - owner.facing * 170,
+          y: groundY,
+          vx: owner.facing * 14.8,
+          vy: 0,
+          w: 88,
+          h: 58,
+          hp: 40,
+          maxHp: 40,
+          damage: 999,
+          hitstun: 36,
+          blockstun: 20,
+          hitstop: 14,
+          knockbackX: 16,
+          knockbackY: -9,
+          hitLevel: 'mid',
+          hitTargets: new Set(),
+          hitBarrierSet: new Set(),
+          life: 0,
+          maxLife: 110,
           hasHit: false,
           alive: true,
         });
@@ -146,7 +191,7 @@ window.StickFight = window.StickFight || {};
       return false;
     }
 
-    update(p1, p2, fx, projectiles, groundY, stageLeft, stageRight) {
+    update(p1, p2, fx, projectiles, groundY, stageLeft, stageRight, domains = null) {
       const results = { hitstop: 0, shake: 0 };
 
       for (let i = this.list.length - 1; i >= 0; i--) {
@@ -155,32 +200,80 @@ window.StickFight = window.StickFight || {};
         const target = s.owner === p1 ? p2 : p1;
 
         if (s.type === 'dog') {
-          // Ground hound pursues opponent
-          if (!s.hasHit && target.state !== 'KO') {
-            const dir = target.x >= s.x ? 1 : -1;
-            s.facing = dir;
-            s.vx += dir * 0.45;
-            s.vx = Math.max(-8.5, Math.min(8.5, s.vx));
+          // Wolf leaps in a high arc OVER Megumi's head, then chases/pounces!
+          if (!s.grounded) {
+            s.vy += 0.62;
+            s.x += s.vx;
+            s.y += s.vy;
+            if (s.y >= groundY) {
+              s.y = groundY;
+              s.vy = 0;
+              s.grounded = true;
+              fx.spawnDust(s.x, groundY, 0, 5);
+            }
+          } else {
+            if (!s.hasHit && target.state !== 'KO') {
+              const dir = target.x >= s.x ? 1 : -1;
+              s.facing = dir;
+              s.vx += dir * 0.75;
+              s.vx = Math.max(-11.0, Math.min(11.0, s.vx));
+            }
+            s.x += s.vx;
+            s.y = groundY;
           }
+        } else if (s.type === 'nue') {
+          // Red Owl flies overhead toward opponent's X, locks onto where they are, and drops a lightning bolt!
+          const aimX = s.strikeX !== null ? s.strikeX : target.x;
+          const dx = aimX - s.x;
+          if (s.life < 22) {
+            s.vx = Math.max(-13, Math.min(13, dx * 0.14));
+            s.facing = dx >= 0 ? 1 : -1;
+            s.x += s.vx;
+          } else if (s.life === 22) {
+            // Lock lightning strike position where the opponent is!
+            s.strikeX = target.x;
+            s.vx *= 0.25;
+          } else {
+            s.x += s.vx * 0.4;
+          }
+          s.y = groundY - 220 + Math.sin(s.life * 0.35) * 6;
+
+          if (s.life === 32 && !s.lightningFired && s.strikeX !== null) {
+            s.lightningFired = true;
+            SF.Sound.kokusen();
+            fx.spawnMagicExplosion(s.strikeX, groundY - 12, '#facc15', '#ef4444');
+            results.shake = Math.max(results.shake, 9);
+
+            const boltBox = { x: s.strikeX - 38, y: s.y, w: 76, h: groundY - s.y + 10 };
+            if (target.state !== 'KO' && boxesOverlap(boltBox, target.getHurtbox())) {
+              s.hasHit = true;
+              const res = target.receiveHit({
+                damage: s.damage,
+                hitstun: s.hitstun,
+                blockstun: s.blockstun,
+                hitstop: s.hitstop,
+                knockbackX: s.knockbackX,
+                knockbackY: s.knockbackY,
+                heavy: true,
+                hitLevel: 'overhead',
+                isSummon: true,
+              }, s.owner, fx, false);
+              if (res) {
+                results.hitstop = Math.max(results.hitstop, res.hitstop);
+                results.shake = Math.max(results.shake, res.shake);
+              }
+            }
+            if (domains) {
+              domains.tryHitClosedBarrier(s.owner, boltBox, { damage: 18, heavy: true }, fx);
+            }
+          }
+        } else if (s.type === 'bull') {
+          // Piercing Ox charges straight across the stage with massive momentum!
           s.x += s.vx;
           s.y = groundY;
-        } else if (s.type === 'nue') {
-          // Aerial swoop toward opponent
-          if (!s.hasHit && target.state !== 'KO') {
-            const dx = target.x - s.x;
-            const dy = (target.y - 72) - s.y;
-            const dist = Math.hypot(dx, dy) || 1;
-            s.vx += (dx / dist) * 0.55;
-            s.vy += (dy / dist) * 0.55;
-            const spd = Math.hypot(s.vx, s.vy) || 1;
-            if (spd > 9.5) {
-              s.vx = (s.vx / spd) * 9.5;
-              s.vy = (s.vy / spd) * 9.5;
-            }
-            s.facing = s.vx >= 0 ? 1 : -1;
+          if (s.life % 3 === 0) {
+            fx.spawnDust(s.x - s.facing * 24, groundY, -s.facing * 2, 3);
           }
-          s.x += s.vx;
-          s.y = Math.min(groundY - 22, s.y + s.vy);
         } else if (s.type === 'toad') {
           s.y = groundY;
           s.facing = target.x >= s.x ? 1 : -1;
@@ -252,9 +345,9 @@ window.StickFight = window.StickFight || {};
           }
         }
 
-        // Summon offensive hit against opponent (Dog & Nue)
-        if (s.alive && !s.hasHit && (s.type === 'dog' || s.type === 'nue') && target.state !== 'KO') {
-          if (boxesOverlap(hurtbox, target.getHurtbox())) {
+        // Wolf offensive hit & closed barrier impact
+        if (s.alive && !s.hasHit && s.type === 'dog') {
+          if (target.state !== 'KO' && boxesOverlap(hurtbox, target.getHurtbox())) {
             s.hasHit = true;
             const res = target.receiveHit({
               damage: s.damage,
@@ -263,7 +356,7 @@ window.StickFight = window.StickFight || {};
               hitstop: s.hitstop,
               knockbackX: s.knockbackX,
               knockbackY: s.knockbackY,
-              heavy: s.type === 'nue',
+              heavy: true,
               hitLevel: s.hitLevel,
               isSummon: true,
             }, s.owner, fx, false);
@@ -271,14 +364,53 @@ window.StickFight = window.StickFight || {};
               results.hitstop = Math.max(results.hitstop, res.hitstop);
               results.shake = Math.max(results.shake, res.shake);
             }
-            if (s.type === 'nue') {
-              fx.spawnMagicExplosion(s.x, s.y - 16, '#facc15', '#ffffff');
-            }
+            fx.spawnMagicExplosion(s.x, s.y - 24, '#10b981', '#09090b');
+            s.alive = false;
+          } else if (domains && domains.tryHitClosedBarrier(s.owner, hurtbox, { damage: 16, heavy: true }, fx)) {
+            s.hasHit = true;
+            fx.spawnMagicExplosion(s.x, s.y - 24, '#10b981', '#09090b');
             s.alive = false;
           }
         }
 
-        if (!s.alive || s.life >= s.maxLife || s.x < stageLeft - 80 || s.x > stageRight + 80) {
+        // Piercing Ox (Bull): HITKILL to ANYONE in its path (both opponent AND Megumi!) + smashes closed barriers!
+        if (s.alive && s.type === 'bull') {
+          for (const victim of [p1, p2]) {
+            if (victim.state === 'KO' || s.hitTargets.has(victim.id)) continue;
+            if (boxesOverlap(hurtbox, victim.getHurtbox())) {
+              s.hitTargets.add(victim.id);
+              const res = victim.receiveHit({
+                damage: s.damage,
+                hitstun: s.hitstun,
+                blockstun: s.blockstun,
+                hitstop: s.hitstop,
+                knockbackX: s.knockbackX,
+                knockbackY: s.knockbackY,
+                heavy: true,
+                hitLevel: 'mid',
+                isSummon: true,
+                noBlackFlash: true,
+              }, s.owner, fx, true);
+              fx.spawnMagicExplosion(victim.x, victim.y - 64, '#dc2626', '#09090b');
+              fx.spawnText(victim.x, victim.y - 148, 'TOURO HITKILL!', '#ef4444');
+              if (res) {
+                results.hitstop = Math.max(results.hitstop, res.hitstop);
+                results.shake = Math.max(results.shake, 14);
+              }
+            }
+          }
+          if (domains) {
+            const wall = domains.getClosedBarrierWall({ x: s.x, stageLeft, stageRight }, 34);
+            if (wall && !s.hitBarrierSet.has(wall.entry)) {
+              s.hitBarrierSet.add(wall.entry);
+              domains.damageClosedBarrier(wall.entry, 24, wall.wallX, s.y - 40, s.facing, fx, true);
+              results.shake = Math.max(results.shake, 12);
+            }
+          }
+        }
+
+        const outMargin = s.type === 'bull' ? 220 : 80;
+        if (!s.alive || s.life >= s.maxLife || s.x < stageLeft - outMargin || s.x > stageRight + outMargin) {
           this.list.splice(i, 1);
         }
       }
@@ -291,6 +423,7 @@ window.StickFight = window.StickFight || {};
         ctx.save();
         if (s.type === 'dog') this.drawDog(ctx, s);
         else if (s.type === 'nue') this.drawNue(ctx, s);
+        else if (s.type === 'bull') this.drawBull(ctx, s);
         else if (s.type === 'toad') this.drawToad(ctx, s);
         else if (s.type === 'rabbit') this.drawRabbit(ctx, s);
 
@@ -305,60 +438,223 @@ window.StickFight = window.StickFight || {};
 
     drawDog(ctx, s) {
       const f = s.facing;
-      const run = Math.sin(s.life * 0.45) * 10;
-      ctx.strokeStyle = '#09090b';
-      ctx.fillStyle = '#0f172a';
-      ctx.lineWidth = 5;
-      ctx.lineCap = 'round';
+      const run = s.grounded ? Math.sin(s.life * 0.55) * 11 : 10;
+      const tilt = s.grounded ? 0 : Math.max(-0.45, Math.min(0.45, s.vy * 0.032)) * f;
 
-      // Body
-      ctx.beginPath();
-      ctx.moveTo(s.x - 18 * f, s.y - 18);
-      ctx.lineTo(s.x + 16 * f, s.y - 20);
-      ctx.stroke();
+      ctx.save();
+      ctx.translate(s.x, s.y - 20);
+      ctx.rotate(tilt);
 
-      // Legs
-      ctx.lineWidth = 4;
-      ctx.beginPath();
-      ctx.moveTo(s.x - 14 * f, s.y - 18);
-      ctx.lineTo(s.x - (18 + run) * f, s.y - 2);
-      ctx.moveTo(s.x + 12 * f, s.y - 18);
-      ctx.lineTo(s.x + (16 + run) * f, s.y - 2);
-      ctx.stroke();
+      // Shadow aura
+      ctx.shadowColor = '#10b981';
+      ctx.shadowBlur = 10;
 
-      // Wolf head + glowing emerald eye
+      // Bushy tail
       ctx.fillStyle = '#09090b';
       ctx.beginPath();
-      ctx.arc(s.x + 20 * f, s.y - 25, 9, 0, Math.PI * 2);
+      ctx.moveTo(-22 * f, -2);
+      ctx.quadraticCurveTo(-38 * f, -14, -44 * f, -4);
+      ctx.quadraticCurveTo(-34 * f, 6, -20 * f, 4);
+      ctx.closePath();
       ctx.fill();
+
+      // Muscular wolf torso
+      ctx.fillStyle = '#111827';
+      ctx.strokeStyle = '#34d399';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 24, 11, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Four legs
+      ctx.strokeStyle = '#09090b';
+      ctx.lineWidth = 4.5;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-16 * f, 6);
+      ctx.lineTo((-22 - run) * f, 20);
+      ctx.moveTo(-10 * f, 7);
+      ctx.lineTo((-14 + run * 0.7) * f, 20);
+      ctx.moveTo(14 * f, 6);
+      ctx.lineTo((22 + run) * f, 20);
+      ctx.moveTo(10 * f, 7);
+      ctx.lineTo((14 - run * 0.7) * f, 20);
+      ctx.stroke();
+
+      // Wolf head, snout & pointed ears
+      ctx.fillStyle = '#09090b';
+      ctx.beginPath();
+      ctx.moveTo(16 * f, -8);
+      ctx.lineTo(22 * f, -22); // Back ear
+      ctx.lineTo(27 * f, -11);
+      ctx.lineTo(31 * f, -21); // Front ear
+      ctx.lineTo(33 * f, -8);
+      ctx.lineTo(42 * f, -2); // Snout
+      ctx.lineTo(32 * f, 4);
+      ctx.lineTo(18 * f, 4);
+      ctx.closePath();
+      ctx.fill();
+
+      // Glowing emerald eye & fangs
       ctx.fillStyle = '#34d399';
       ctx.beginPath();
-      ctx.arc(s.x + 23 * f, s.y - 26, 2.5, 0, Math.PI * 2);
+      ctx.arc(29 * f, -6, 2.4, 0, Math.PI * 2);
       ctx.fill();
+      ctx.restore();
     }
 
     drawNue(ctx, s) {
       const f = s.facing;
-      const flap = Math.sin(s.life * 0.5) * 16;
-      ctx.strokeStyle = '#facc15';
-      ctx.fillStyle = '#1e1b4b';
-      ctx.lineWidth = 3;
+      const flap = Math.sin(s.life * 0.55) * 18;
+      const groundY = s.owner.groundY;
 
-      // Wings
+      // Telegraph laser & lightning bolt strike!
+      if (s.strikeX !== null) {
+        if (s.life >= 22 && s.life < 32) {
+          ctx.save();
+          ctx.strokeStyle = 'rgba(250, 204, 21, 0.55)';
+          ctx.setLineDash([6, 6]);
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.moveTo(s.strikeX, s.y + 10);
+          ctx.lineTo(s.strikeX, groundY);
+          ctx.stroke();
+          ctx.restore();
+        } else if (s.life >= 32 && s.life <= 44) {
+          ctx.save();
+          ctx.strokeStyle = '#facc15';
+          ctx.shadowColor = '#ef4444';
+          ctx.shadowBlur = 18;
+          ctx.lineWidth = 8 - (s.life - 32) * 0.5;
+          ctx.beginPath();
+          ctx.moveTo(s.strikeX, s.y + 10);
+          let curY = s.y + 10;
+          let step = 0;
+          while (curY < groundY) {
+            curY = Math.min(groundY, curY + 32);
+            const zig = (step % 2 === 0 ? 1 : -1) * 14;
+            ctx.lineTo(s.strikeX + (curY >= groundY ? 0 : zig), curY);
+            step++;
+          }
+          ctx.stroke();
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 3;
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+
+      // Crimson Red Owl body & feathered wings
+      ctx.save();
+      ctx.translate(s.x, s.y);
+      ctx.shadowColor = '#ef4444';
+      ctx.shadowBlur = 12;
+
+      // Left & right crimson wings
+      ctx.fillStyle = '#b91c1c';
+      ctx.strokeStyle = '#fca5a5';
+      ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.moveTo(s.x, s.y - 16);
-      ctx.lineTo(s.x - 28 * f, s.y - 24 - flap);
-      ctx.lineTo(s.x - 10 * f, s.y - 10);
-      ctx.lineTo(s.x + 22 * f, s.y - 22 + flap * 0.6);
+      ctx.moveTo(0, 0);
+      ctx.quadraticCurveTo(-24 * f, -22 - flap, -42 * f, -6 - flap);
+      ctx.lineTo(-16 * f, 8);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
 
-      // White skull mask
-      ctx.fillStyle = '#f8fafc';
       ctx.beginPath();
-      ctx.arc(s.x + 12 * f, s.y - 16, 7, 0, Math.PI * 2);
+      ctx.moveTo(0, 0);
+      ctx.quadraticCurveTo(22 * f, -20 - flap * 0.7, 38 * f, -4 - flap * 0.7);
+      ctx.lineTo(14 * f, 8);
+      ctx.closePath();
       ctx.fill();
+      ctx.stroke();
+
+      // Owl torso & horned head
+      ctx.fillStyle = '#991b1b';
+      ctx.beginPath();
+      ctx.ellipse(0, 2, 13, 18, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Owl horns / ear tufts
+      ctx.fillStyle = '#7f1d1d';
+      ctx.beginPath();
+      ctx.moveTo(-8, -12);
+      ctx.lineTo(-14, -24);
+      ctx.lineTo(-2, -16);
+      ctx.moveTo(8, -12);
+      ctx.lineTo(14, -24);
+      ctx.lineTo(2, -16);
+      ctx.fill();
+
+      // Glowing yellow owl eyes
+      ctx.fillStyle = '#facc15';
+      ctx.beginPath();
+      ctx.arc(-5, -6, 3, 0, Math.PI * 2);
+      ctx.arc(5, -6, 3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    drawBull(ctx, s) {
+      const f = s.facing;
+      const gallop = Math.sin(s.life * 0.65) * 12;
+
+      ctx.save();
+      ctx.translate(s.x, s.y - 28);
+      ctx.shadowColor = '#ef4444';
+      ctx.shadowBlur = 14;
+
+      // Red charge speed streaks behind bull
+      ctx.strokeStyle = 'rgba(239, 68, 68, 0.55)';
+      ctx.lineWidth = 3;
+      for (let i = -1; i <= 1; i++) {
+        ctx.beginPath();
+        ctx.moveTo(-36 * f, i * 12);
+        ctx.lineTo(-78 * f, i * 12);
+        ctx.stroke();
+      }
+
+      // Massive muscular bull torso
+      ctx.fillStyle = '#18181b';
+      ctx.strokeStyle = '#dc2626';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 36, 20, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Heavy legs
+      ctx.strokeStyle = '#09090b';
+      ctx.lineWidth = 6.5;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-22 * f, 12);
+      ctx.lineTo((-28 - gallop) * f, 28);
+      ctx.moveTo(20 * f, 12);
+      ctx.lineTo((28 + gallop) * f, 28);
+      ctx.stroke();
+
+      // Bull head & giant curved ivory horns
+      ctx.fillStyle = '#09090b';
+      ctx.beginPath();
+      ctx.arc(32 * f, -4, 15, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = '#f8fafc';
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(32 * f, -14);
+      ctx.quadraticCurveTo(48 * f, -32, 58 * f, -16);
+      ctx.stroke();
+
+      // Glowing red eye
+      ctx.fillStyle = '#ef4444';
+      ctx.beginPath();
+      ctx.arc(38 * f, -6, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
     }
 
     drawToad(ctx, s) {
