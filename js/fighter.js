@@ -968,6 +968,11 @@ window.StickFight = window.StickFight || {};
           break;
       }
 
+      // Never allow grounded=true while floating above the floor
+      if (this.y < this.groundY - 1) {
+        this.grounded = false;
+      }
+
       if (!this.grounded) {
         if (this.state === 'ATTACK' && this.currentMove && (this.currentMove.isMagic || this.currentMove.isSummonMove)) {
           this.vy = Math.min(this.vy + GRAVITY * 0.22, 2.2);
@@ -979,6 +984,13 @@ window.StickFight = window.StickFight || {};
 
       this.x += this.vx;
       this.y += this.vy;
+
+      // Ceiling clamp so fighters can never fly off-screen or get stuck at the top
+      const STAGE_TOP = 110;
+      if (this.y < STAGE_TOP) {
+        this.y = STAGE_TOP;
+        if (this.vy < 0) this.vy = 0;
+      }
 
       // Ground collision
       if (this.y >= this.groundY) {
@@ -1224,16 +1236,19 @@ window.StickFight = window.StickFight || {};
         fx.spawnMagicExplosion(this.x, this.y - 68, '#a78bfa', '#ffffff');
         fx.spawnMagicExplosion(opponent.x, opponent.y - 68, '#a78bfa', '#ffffff');
 
-        // Swap positions cleanly preserving each fighter's velocity & state
+        // Swap positions safely, clamping within arena height and syncing grounded/vy
+        const STAGE_TOP = 110;
         const tmpX = this.x;
-        const tmpY = this.y;
-        const tmpGrounded = this.grounded;
+        const tmpY = Math.max(STAGE_TOP, Math.min(this.groundY, this.y));
+        const oppY = Math.max(STAGE_TOP, Math.min(opponent.groundY, opponent.y));
         this.x = Math.max(this.stageLeft, Math.min(this.stageRight, opponent.x));
-        this.y = opponent.y;
-        this.grounded = opponent.grounded;
+        this.y = oppY;
+        this.grounded = this.y >= this.groundY - 1;
+        this.vy = this.grounded ? 0 : Math.max(0, this.vy);
         opponent.x = Math.max(opponent.stageLeft, Math.min(opponent.stageRight, tmpX));
         opponent.y = tmpY;
-        opponent.grounded = tmpGrounded;
+        opponent.grounded = opponent.y >= opponent.groundY - 1;
+        opponent.vy = opponent.grounded ? 0 : Math.max(0, opponent.vy);
 
         // Update Todo's facing, but lock opponent's facing so Boogie Woogie truly disorients them!
         this.facing = opponent.x >= this.x ? 1 : -1;
@@ -1253,9 +1268,11 @@ window.StickFight = window.StickFight || {};
         const oldX = this.x;
         const oldY = this.y - 64;
         const prevSide = opponent ? Math.sign(this.x - opponent.x) : 0;
+        const STAGE_TOP = 110;
         this.x = Math.max(this.stageLeft, Math.min(this.stageRight, stone.x));
-        this.y = Math.min(this.groundY, stone.y + 10);
-        this.grounded = this.y >= this.groundY - 2;
+        this.y = Math.max(STAGE_TOP, Math.min(this.groundY, stone.y + 10));
+        this.grounded = this.y >= this.groundY - 1;
+        this.vy = this.grounded ? 0 : Math.max(0, this.vy);
         stone.x = oldX;
         stone.y = oldY;
         if (opponent) {

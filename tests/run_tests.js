@@ -448,6 +448,18 @@ test('Higuruma grants guaranteed Domain buff when he suffered more damage than h
   assert(verdict === 'confiscation' || verdict === 'deathPenalty', `Expected buff verdict, got ${verdict}`);
 });
 
+test('Fighters cannot get stuck in ceiling or float after Boogie Woogie swap', () => {
+  const m = makeMatch('todo', 'gogo');
+  m.p1.energy = 100;
+  m.p1.y = 200;
+  m.p1.vy = -25;
+  m.p1.grounded = true; // Corrupted grounded flag while airborne
+  stepFrames(m, 2, { technique: true }); // Boogie Woogie swap
+  stepFrames(m, 50);
+  assert(m.p1.y >= 110 && m.p2.y >= 110, 'Neither fighter should exceed ceiling');
+  assert(m.p1.grounded && m.p2.grounded, 'Both fighters should fall back to ground and never float');
+});
+
 let passed = 0;
 let failed = 0;
 for (const t of tests) {
