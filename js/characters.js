@@ -507,7 +507,7 @@ window.StickFight = window.StickFight || {};
         '→+Téc: Katana Divisora (20% STM, 22 HP, -60% cura 5s)',
         '←+Téc: Corrente de Mil Milhas (16% STM, 1s, 520px, 10→28 HP)',
         '↓+Téc: Caçador de Feiticeiros (1x, req 65% STM, 48 HP)',
-        'Imune a acerto garantido e cortes do Santuário do Subuxa',
+        'Imune a acerto garantido, cortes do Santuário e Boogie Woogie',
       ],
     },
   };

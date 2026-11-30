@@ -456,7 +456,7 @@ window.StickFight = window.StickFight || {};
 
       if (style === 'trickster') {
         if (dist > 160 && this.canUseMove(me, techs.forward) && Math.random() < 0.42) return 'techForward';
-        if (dist > 130 && this.canUseMove(me, techs.neutral) && Math.random() < 0.45) return 'techNeutral';
+        if (dist > 130 && foe.hasCursedEnergy() && this.canUseMove(me, techs.neutral) && Math.random() < 0.45) return 'techNeutral';
         if (dist < 130 && this.canUseMove(me, techs.down) && Math.random() < 0.25) return 'techDown';
         if (dist > 140 && this.canUseMove(me, techs.back) && Math.random() < 0.2) return 'techBack';
         return null;

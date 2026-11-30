@@ -461,6 +461,10 @@ window.StickFight = window.StickFight || {};
           const entities = ctx.entities;
 
           // Special pre-checks so unavailable commands never consume energy or cooldown!
+          if (move.utilityType === 'boogieSwapEnemy' && opponent && !opponent.hasCursedEnergy()) {
+            fx.spawnText(opponent.x, opponent.y - 134, 'IMUNE (SEM CE)!', '#94a3b8');
+            return false;
+          }
           if (move.utilityType === 'boogieSwapStone') {
             if (!projectiles || !projectiles.getActiveStone(this)) {
               fx.spawnText(this.x, this.y - 134, 'SEM PEDRA ATIVA!', '#a78bfa');
@@ -1245,6 +1249,10 @@ window.StickFight = window.StickFight || {};
       }
 
       if (move.utilityType === 'boogieSwapEnemy' && opponent) {
+        if (!opponent.hasCursedEnergy()) {
+          fx.spawnText(opponent.x, opponent.y - 134, 'IMUNE (SEM CE)!', '#94a3b8');
+          return;
+        }
         SF.Sound.clap();
         fx.spawnMagicExplosion(this.x, this.y - 68, '#a78bfa', '#ffffff');
         fx.spawnMagicExplosion(opponent.x, opponent.y - 68, '#a78bfa', '#ffffff');

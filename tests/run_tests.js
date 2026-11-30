@@ -548,6 +548,20 @@ test('Gogo Red Orb travels straight horizontally and does not chase jumping targ
   assert.strictEqual(mBreak.projectiles.list.some((p) => p.type === 'redOrb' && p.alive), false, 'Inverted Spear should destroy Red Orb');
 });
 
+test('Togi is immune to Todao Boogie Woogie swap because he has zero Cursed Energy', () => {
+  const m = makeMatch('todo', 'toji');
+  m.p1.x = 900;
+  m.p2.x = 1200;
+  m.p1.energy = 60;
+  const started = m.p1.startMove('boogieWoogie', m.fx, { opponent: m.p2, projectiles: m.projectiles });
+  assert.strictEqual(started, false, 'Boogie Woogie should not activate against zero-CE Togi');
+  stepFrames(m, 8);
+  assert.strictEqual(m.p1.x, 900, 'Todao position must not change');
+  assert.strictEqual(m.p2.x, 1200, 'Togi position must not change');
+  assert.strictEqual(m.p2.facingLockFrames, 0, 'Togi must not receive Boogie Woogie facing lock');
+  assert(m.p1.energy >= 60, 'Todao must not spend CE when Boogie Woogie is blocked by immunity');
+});
+
 let passed = 0;
 let failed = 0;
 for (const t of tests) {
