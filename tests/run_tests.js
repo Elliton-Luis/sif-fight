@@ -516,6 +516,21 @@ test('Togi Thousand Mile Chain has 1s startup, 520px diameter, and scales damage
   assert(hits >= 3, `Spinning chain should hit multiple times while active, got ${hits}`);
 });
 
+test('Gogo Red Orb travels straight horizontally and does not chase jumping targets', () => {
+  const m = makeMatch('gogo', 'itadori');
+  m.p1.x = 1000;
+  m.p2.x = 1220;
+  m.p2.y = 280; // Jumping high above Red Orb
+  m.p2.grounded = false;
+  m.projectiles.spawn(m.p1, 'redOrb', true, m.p2); // Even with sureHit=true
+  const red = m.projectiles.list.find((p) => p.type === 'redOrb');
+  assert(red, 'Red Orb should spawn');
+  const startY = red.y;
+  stepFrames(m, 10);
+  assert.strictEqual(red.y, startY, 'Red Orb must not move vertically to chase jumping target');
+  assert.strictEqual(red.pushingTarget, false, 'Jumping target should cleanly dodge Red Orb');
+});
+
 let passed = 0;
 let failed = 0;
 for (const t of tests) {

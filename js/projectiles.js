@@ -611,14 +611,7 @@ window.StickFight = window.StickFight || {};
     }
 
     updateRedOrb(pr, target, fx, stageWidth, results, obstacles = null, domains = null) {
-      // Sure-hit homing before latching onto target
-      if (!pr.pushingTarget && pr.sureHit && target.state !== 'KO') {
-        const dx = target.x - pr.x;
-        const dy = (target.y - 68) - pr.y;
-        const dist = Math.hypot(dx, dy) || 1;
-        pr.vx = (dx / dist) * 14;
-        pr.vy = (dy / dist) * 14;
-      }
+      // Red Orb always travels in a straight line (never chases vertically so jumping can dodge it!)
 
       // Repulsive particles flying outward
       if (pr.life % 2 === 0) {
@@ -732,9 +725,13 @@ window.StickFight = window.StickFight || {};
       if (target.x < target.stageLeft) target.x = target.stageLeft;
       if (target.x > target.stageRight) target.x = target.stageRight;
 
-      // Keep Red Orb pressed right in front of the pushed target
+      // Keep Red Orb pressed horizontally in front of the pushed target (never follow jumps vertically)
       pr.x = target.x - pr.facing * 24;
-      pr.y = target.y - 68;
+      if (Math.abs((target.y - 68) - pr.y) > 58) {
+        target.pinnedByRed = false;
+        pr.pushingTarget = false;
+        return;
+      }
 
       const hitOb = obstacles ? obstacles.findHitObstacle(target.x, target.y, 16) : null;
       const hitBarrier = domains ? domains.getClosedBarrierWall(target, 16) : null;
