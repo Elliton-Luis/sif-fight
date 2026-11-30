@@ -468,8 +468,8 @@ window.StickFight = window.StickFight || {};
           h: pr.radius * 2,
         };
 
-        // Inverted Spear of Heaven (and similar weapon hitboxes) neutralizes non-ultimate projectiles on valid contact!
-        if (!pr.isUltimate && target.state === 'ATTACK' && target.currentMove && target.currentMove.neutralizesProjectiles) {
+        // Inverted Spear of Heaven / Spinning Chain neutralizes non-ultimate projectiles on valid contact!
+        if (!pr.isUltimate && target.state === 'ATTACK' && target.currentMove && (target.currentMove.neutralizesProjectiles || target.currentMove.cancelsProjectiles)) {
           const enemyAttack = target.getActiveHit();
           if (enemyAttack && boxesOverlap(pBox, enemyAttack.box)) {
             fx.spawnMagicExplosion(pr.x, pr.y, '#94a3b8', '#ffffff');
@@ -640,12 +640,48 @@ window.StickFight = window.StickFight || {};
           w: pr.radius * 2,
           h: pr.radius * 2,
         };
+
+        // Can be neutralized by Inverted Spear / Spinning Chain or shattered by heavy melee attacks!
+        if (target.state === 'ATTACK' && target.currentMove) {
+          const enemyAttack = target.getActiveHit();
+          if (enemyAttack && boxesOverlap(pBox, enemyAttack.box)) {
+            if (target.currentMove.neutralizesProjectiles || target.currentMove.cancelsProjectiles || enemyAttack.hitData.heavy) {
+              fx.spawnMagicExplosion(pr.x, pr.y, '#94a3b8', '#ffffff');
+              fx.spawnText(pr.x, pr.y - 28, 'ANULADO!', '#cbd5e1');
+              SF.Sound.parry();
+              results.hitstop = Math.max(results.hitstop, 5);
+              pr.alive = false;
+              return;
+            }
+          }
+        }
+
+        // Projectile-vs-Projectile clash against enemy projectiles!
+        for (const other of this.list) {
+          if (!other.alive || other === pr || other.owner === pr.owner) continue;
+          const oBox = { x: other.x - other.radius, y: other.y - other.radius, w: other.radius * 2, h: other.radius * 2 };
+          if (boxesOverlap(pBox, oBox)) {
+            if (other.piercesLower || (other.priority || 1) >= (pr.priority || 2)) {
+              pr.resistance = (pr.resistance || 2) - (other.priority || 1);
+              if (!other.piercesLower) {
+                other.resistance = (other.resistance || 1) - 1;
+                if (other.resistance <= 0) other.alive = false;
+              }
+              fx.spawnMagicExplosion((pr.x + other.x) * 0.5, (pr.y + other.y) * 0.5, '#ef4444', '#ffffff');
+              if (pr.resistance <= 0) {
+                pr.alive = false;
+                return;
+              }
+            }
+          }
+        }
+
         const hurt = target.getHurtbox();
 
         if (target.state !== 'KO' && boxesOverlap(pBox, hurt)) {
-          // Simple Domain nullifies Red Orb!
-          if (target.isDomainShielding()) {
-            const res = target.receiveHit(pr, pr.owner, fx, pr.sureHit);
+          // Simple Domain OR Blocking/Parry/JudgeStance stops Red Orb cleanly!
+          if (target.isDomainShielding() || target.judgeStanceFrames > 0 || target.isBlocking('mid', false, pr.owner)) {
+            const res = target.receiveHit(pr, pr.owner, fx, false);
             if (res) {
               results.hitstop = Math.max(results.hitstop, res.hitstop);
               results.shake = Math.max(results.shake, res.shake);

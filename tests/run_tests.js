@@ -529,6 +529,23 @@ test('Gogo Red Orb travels straight horizontally and does not chase jumping targ
   stepFrames(m, 10);
   assert.strictEqual(red.y, startY, 'Red Orb must not move vertically to chase jumping target');
   assert.strictEqual(red.pushingTarget, false, 'Jumping target should cleanly dodge Red Orb');
+
+  // Blocking stops Red Orb cleanly without pinning
+  const mBlock = makeMatch('gogo', 'itadori');
+  mBlock.p1.x = 1000;
+  mBlock.p2.x = 1090;
+  mBlock.projectiles.spawn(mBlock.p1, 'redOrb', false, mBlock.p2);
+  stepFrames(mBlock, 6, {}, { guard: true });
+  assert.strictEqual(mBlock.p2.pinnedByRed, false, 'Blocking should prevent Red Orb wall-pin');
+
+  // Toji Inverted Spear / heavy attack destroys Red Orb
+  const mBreak = makeMatch('gogo', 'toji');
+  mBreak.p1.x = 1000;
+  mBreak.p2.x = 1130;
+  mBreak.projectiles.spawn(mBreak.p1, 'redOrb', false, mBreak.p2);
+  mBreak.p2.startMove('invertedSpear', mBreak.fx, { opponent: mBreak.p1 });
+  stepFrames(mBreak, 8);
+  assert.strictEqual(mBreak.projectiles.list.some((p) => p.type === 'redOrb' && p.alive), false, 'Inverted Spear should destroy Red Orb');
 });
 
 let passed = 0;
