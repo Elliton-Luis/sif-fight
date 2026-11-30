@@ -150,8 +150,8 @@ window.StickFight = window.StickFight || {};
           priority: 2,
           resistance: 2,
           pushRadius: 46,
-          damage: 6,
-          crushDamage: 4,
+          damage: 14,
+          crushDamage: 8,
           crushTick: 0,
           pushingTarget: false,
           hitstun: 16,
@@ -289,7 +289,7 @@ window.StickFight = window.StickFight || {};
         pullRadius: isBlue ? 170 : 0,
         maxTravel: isBlue ? Infinity : 1200,
         destructible: isBlue,
-        damage: isBlue ? 14 : 11,
+        damage: isBlue ? 24 : 11,
         hitstun: isBlue ? 22 : 17,
         blockstun: isBlue ? 13 : 11,
         hitstop: isBlue ? 8 : 6,
@@ -516,16 +516,16 @@ window.StickFight = window.StickFight || {};
           }
         }
 
-        // Blue Orb hits obstacles (cars & rocks) and detonates on impact!
+        // Blue Orb obliterates obstacles (cars & rocks) in its gravitational wake!
         if (pr.alive && pr.type === 'blueOrb' && obstacles) {
+          const obHitBox = { x: pr.x - pr.radius - 10, y: pr.y - pr.radius, w: (pr.radius + 10) * 2, h: pr.radius * 2 + 44 };
           for (const ob of obstacles.list) {
             if (!ob.alive) continue;
             const obBox = { x: ob.x - ob.w * 0.5, y: ob.y - ob.h, w: ob.w, h: ob.h };
-            if (boxesOverlap(pBox, obBox)) {
-              obstacles.damageObstacle(ob, 10, fx);
-              fx.spawnMagicExplosion(pr.x, pr.y, pr.colorMain, pr.colorCore);
-              results.shake = Math.max(results.shake, 5);
-              pr.alive = false;
+            if (boxesOverlap(obHitBox, obBox)) {
+              obstacles.damageObstacle(ob, ob.hp + 99, fx);
+              fx.spawnMagicExplosion(ob.x, ob.y - ob.h * 0.5, pr.colorMain, pr.colorCore);
+              results.shake = Math.max(results.shake, 7);
               break;
             }
           }
@@ -611,7 +611,17 @@ window.StickFight = window.StickFight || {};
     }
 
     updateRedOrb(pr, target, fx, stageWidth, results, obstacles = null, domains = null) {
-      // Red Orb always travels in a straight line (never chases vertically so jumping can dodge it!)
+      // Inside Gogo's Domain Expansion (sureHit), Red Orb tracks the target just like Blue Orb!
+      // Outside Domain, it travels straight horizontally so jumping can dodge it cleanly.
+      if (!pr.pushingTarget && pr.sureHit && target.state !== 'KO') {
+        const dx = target.x - pr.x;
+        const dy = (target.y - 68) - pr.y;
+        const dist = Math.hypot(dx, dy) || 1;
+        const speed = 17.0;
+        pr.vx = (dx / dist) * speed;
+        pr.vy = (dy / dist) * speed;
+        pr.facing = pr.vx >= 0 ? 1 : -1;
+      }
 
       // Repulsive particles flying outward
       if (pr.life % 2 === 0) {
@@ -679,9 +689,9 @@ window.StickFight = window.StickFight || {};
         const hurt = target.getHurtbox();
 
         if (target.state !== 'KO' && boxesOverlap(pBox, hurt)) {
-          // Simple Domain OR Blocking/Parry/JudgeStance stops Red Orb cleanly!
-          if (target.isDomainShielding() || target.judgeStanceFrames > 0 || target.isBlocking('mid', false, pr.owner)) {
-            const res = target.receiveHit(pr, pr.owner, fx, false);
+          // Simple Domain, Judge Stance, or (outside Domain) Blocking stops Red Orb cleanly!
+          if (target.isDomainShielding() || target.judgeStanceFrames > 0 || target.isBlocking('mid', pr.sureHit, pr.owner)) {
+            const res = target.receiveHit(pr, pr.owner, fx, pr.sureHit);
             if (res) {
               results.hitstop = Math.max(results.hitstop, res.hitstop);
               results.shake = Math.max(results.shake, res.shake);
@@ -690,28 +700,31 @@ window.StickFight = window.StickFight || {};
             pr.alive = false;
             return;
           }
-          // Latch & begin violent repulsive push toward the wall!
+          // Apply initial Red blast damage + latch & begin violent repulsive push toward wall!
+          const initRes = target.receiveHit(pr, pr.owner, fx, pr.sureHit);
+          if (initRes) {
+            results.hitstop = Math.max(results.hitstop, initRes.hitstop);
+            results.shake = Math.max(results.shake, initRes.shake);
+          }
           pr.pushingTarget = true;
-          target.pinnedByRed = true;
+          target.pinnedByRed = target.state !== 'KO';
           pr.crushTick = 6;
           target.vx = pr.facing * 12;
           fx.spawnMagicExplosion(pr.x, pr.y, '#ef4444', '#fecaca');
-          SF.Sound.hit(true);
-          results.shake = Math.max(results.shake, 7);
           return;
         }
 
-        // Red Orb flying into an obstacle (car/rock) damages & detonates on it!
+        // Red Orb obliterates obstacles (cars/rocks) in its repulsive blast wake!
         if (obstacles) {
+          const obHitBox = { x: pr.x - pr.radius - 12, y: pr.y - pr.radius, w: (pr.radius + 12) * 2, h: pr.radius * 2 + 44 };
           for (const ob of obstacles.list) {
             if (!ob.alive) continue;
             const obBox = { x: ob.x - ob.w * 0.5, y: ob.y - ob.h, w: ob.w, h: ob.h };
-            if (boxesOverlap(pBox, obBox)) {
-              obstacles.damageObstacle(ob, 14, fx);
-              fx.spawnMagicExplosion(pr.x, pr.y, '#ef4444', '#fecaca');
-              results.shake = Math.max(results.shake, 7);
-              pr.alive = false;
-              return;
+            if (boxesOverlap(obHitBox, obBox)) {
+              obstacles.damageObstacle(ob, ob.hp + 99, fx);
+              fx.spawnMagicExplosion(ob.x, ob.y - ob.h * 0.5, '#ef4444', '#fecaca');
+              results.shake = Math.max(results.shake, 8);
+              break;
             }
           }
         }

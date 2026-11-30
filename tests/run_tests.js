@@ -516,19 +516,49 @@ test('Togi Thousand Mile Chain has 1s startup, 520px diameter, and scales damage
   assert(hits >= 3, `Spinning chain should hit multiple times while active, got ${hits}`);
 });
 
-test('Gogo Red Orb travels straight horizontally and does not chase jumping targets', () => {
+test('Gogo Red Orb travels straight outside Domain, homes inside Domain, and Blue/Red destroy obstacles', () => {
+  // Outside Domain (sureHit=false): Red Orb travels straight horizontally so jumping dodges it
   const m = makeMatch('gogo', 'itadori');
   m.p1.x = 1000;
   m.p2.x = 1220;
   m.p2.y = 280; // Jumping high above Red Orb
   m.p2.grounded = false;
-  m.projectiles.spawn(m.p1, 'redOrb', true, m.p2); // Even with sureHit=true
+  m.projectiles.spawn(m.p1, 'redOrb', false, m.p2);
   const red = m.projectiles.list.find((p) => p.type === 'redOrb');
   assert(red, 'Red Orb should spawn');
   const startY = red.y;
   stepFrames(m, 10);
-  assert.strictEqual(red.y, startY, 'Red Orb must not move vertically to chase jumping target');
-  assert.strictEqual(red.pushingTarget, false, 'Jumping target should cleanly dodge Red Orb');
+  assert.strictEqual(red.y, startY, 'Red Orb must not move vertically outside Domain');
+  assert.strictEqual(red.pushingTarget, false, 'Jumping target should cleanly dodge Red Orb outside Domain');
+
+  // Inside Domain (sureHit=true): Red Orb homes directly onto target!
+  const mDom = makeMatch('gogo', 'itadori');
+  mDom.p1.x = 1000;
+  mDom.p2.x = 1220;
+  mDom.p2.y = 280;
+  mDom.p2.grounded = false;
+  mDom.projectiles.spawn(mDom.p1, 'redOrb', true, mDom.p2);
+  const redDom = mDom.projectiles.list.find((p) => p.type === 'redOrb');
+  const domStartY = redDom.y;
+  stepFrames(mDom, 4);
+  assert(redDom.y < domStartY, 'Red Orb must home onto target inside Domain Expansion');
+
+  // Both Blue Orb and Red Orb destroy cars & rocks in one hit
+  const mOb = makeMatch('gogo', 'itadori');
+  mOb.p2.x = 2200;
+  const car = mOb.obstacles.list.find((o) => o.type === 'car' && o.alive);
+  assert(car, 'Car obstacle should exist');
+  mOb.p1.x = car.x - 110;
+  mOb.projectiles.spawn(mOb.p1, 'blueOrb', false, mOb.p2);
+  stepFrames(mOb, 25);
+  assert.strictEqual(car.alive, false, 'Blue Orb should destroy car obstacle');
+
+  const rock = mOb.obstacles.list.find((o) => o.type === 'rock' && o.alive);
+  assert(rock, 'Rock obstacle should exist');
+  mOb.p1.x = rock.x - 110;
+  mOb.projectiles.spawn(mOb.p1, 'redOrb', false, mOb.p2);
+  stepFrames(mOb, 12);
+  assert.strictEqual(rock.alive, false, 'Red Orb should destroy rock obstacle');
 
   // Blocking stops Red Orb cleanly without pinning
   const mBlock = makeMatch('gogo', 'itadori');
@@ -540,11 +570,12 @@ test('Gogo Red Orb travels straight horizontally and does not chase jumping targ
 
   // Toji Inverted Spear / heavy attack destroys Red Orb
   const mBreak = makeMatch('gogo', 'toji');
-  mBreak.p1.x = 1000;
-  mBreak.p2.x = 1130;
-  mBreak.projectiles.spawn(mBreak.p1, 'redOrb', false, mBreak.p2);
+  mBreak.p1.x = 640;
+  mBreak.p2.x = 800;
   mBreak.p2.startMove('invertedSpear', mBreak.fx, { opponent: mBreak.p1 });
-  stepFrames(mBreak, 8);
+  stepFrames(mBreak, 8); // Advance startup so Inverted Spear is about to become active
+  mBreak.projectiles.spawn(mBreak.p1, 'redOrb', false, mBreak.p2);
+  stepFrames(mBreak, 6);
   assert.strictEqual(mBreak.projectiles.list.some((p) => p.type === 'redOrb' && p.alive), false, 'Inverted Spear should destroy Red Orb');
 });
 
