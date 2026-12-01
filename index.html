@@ -20,7 +20,9 @@
           <button class="btn mode-btn" data-mode="tower">Mata-Mata</button>
           <button class="btn mode-btn" data-mode="training">Treino</button>
           <button class="btn mode-btn" data-mode="pvp">2P Local</button>
+          <button class="btn mode-btn" data-mode="online" id="btn-mode-online">Online</button>
         </div>
+        <span class="online-badge" id="online-ping-badge" style="display:none;">ONLINE</span>
         <select class="btn difficulty-select" id="cpu-difficulty" title="Dificuldade da CPU">
           <option value="easy">Bot: Fácil</option>
           <option value="medium" selected>Bot: Médio</option>
@@ -196,6 +198,44 @@
         </div>
       </div>
 
+      <!-- Online P2P Lobby Overlay -->
+      <div class="online-overlay" id="online-overlay">
+        <div class="online-panel">
+          <div class="online-header">
+            <h2>MODO ONLINE P2P (WebRTC)</h2>
+            <p class="cs-sub">Conexão direta entre navegadores (UDP baixa latência). Ambos os jogadores usam WASD + F/G/H/R/X/C/Q/Shift.</p>
+          </div>
+          <div class="online-actions-grid">
+            <div class="online-card">
+              <div class="online-card-title p1-color">HOST (JOGADOR 1)</div>
+              <button class="btn btn-accent btn-lg" id="btn-online-create">CRIAR SALA</button>
+              <div class="online-room-box" id="online-room-box" style="display:none;">
+                <span class="online-code-label">CÓDIGO DA SALA</span>
+                <div class="online-code-row">
+                  <strong class="online-code" id="online-room-code">----</strong>
+                  <button class="btn" id="btn-online-copy">COPIAR LINK</button>
+                </div>
+              </div>
+            </div>
+            <div class="online-card">
+              <div class="online-card-title p2-color">CONVIDADO (JOGADOR 2)</div>
+              <div class="online-join-row">
+                <input type="text" id="online-join-input" class="online-input" placeholder="EX: K7M2" maxlength="8" autocomplete="off">
+                <button class="btn btn-accent" id="btn-online-join">ENTRAR</button>
+              </div>
+            </div>
+          </div>
+          <div class="online-status-bar">
+            <span id="online-status-text">Pronto para criar ou entrar em uma sala.</span>
+            <span class="online-ping-pill" id="online-ping-text" style="display:none;">PING: -- ms</span>
+          </div>
+          <div class="online-footer">
+            <button class="btn" id="btn-online-disconnect" style="display:none;">Desconectar</button>
+            <button class="btn" id="btn-online-close">Voltar</button>
+          </div>
+        </div>
+      </div>
+
       <!-- Game Canvas -->
       <canvas id="game-canvas" width="1100" height="560"></canvas>
     </main>
@@ -265,6 +305,7 @@
   <script defer src="js/domains.js"></script>
   <script defer src="js/fighter.js"></script>
   <script defer src="js/ai.js"></script>
+  <script defer src="js/online.js"></script>
   <script defer src="js/main.js"></script>
 </body>
 </html>

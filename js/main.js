@@ -79,11 +79,25 @@ window.StickFight = window.StickFight || {};
     tutCanvas: document.getElementById('tut-canvas'),
     tutCaption: document.getElementById('tut-caption'),
     tutMovesList: document.getElementById('tut-moves-list'),
+
+    onlineBadge: document.getElementById('online-ping-badge'),
+    onlineOverlay: document.getElementById('online-overlay'),
+    btnOnlineCreate: document.getElementById('btn-online-create'),
+    onlineRoomBox: document.getElementById('online-room-box'),
+    onlineRoomCode: document.getElementById('online-room-code'),
+    btnOnlineCopy: document.getElementById('btn-online-copy'),
+    onlineJoinInput: document.getElementById('online-join-input'),
+    btnOnlineJoin: document.getElementById('btn-online-join'),
+    onlineStatusText: document.getElementById('online-status-text'),
+    onlinePingText: document.getElementById('online-ping-text'),
+    btnOnlineDisconnect: document.getElementById('btn-online-disconnect'),
+    btnOnlineClose: document.getElementById('btn-online-close'),
   };
 
-  let mode = 'cpu'; // 'cpu' | 'training' | 'pvp'
+  let mode = 'cpu'; // 'cpu' | 'tower' | 'training' | 'pvp' | 'online'
   let showHitboxes = false;
   let charSelectOpen = false;
+  let onlineOpen = false;
   let tutOpen = false;
   let tutCharId = 'gogo';
   let tutMoveIdx = 0;
@@ -137,6 +151,14 @@ window.StickFight = window.StickFight || {};
   const keys = Object.create(null);
 
   window.addEventListener('keydown', (e) => {
+    // Allow typing room code inside the Online input field
+    if (document.activeElement === ui.onlineJoinInput) {
+      if (e.code === 'Enter') {
+        e.preventDefault();
+        if (ui.btnOnlineJoin) ui.btnOnlineJoin.click();
+      }
+      return;
+    }
     if (e.repeat) return; // Prevent OS key repeat from firing skills repeatedly
     SF.Sound.unlock();
 
@@ -180,6 +202,11 @@ window.StickFight = window.StickFight || {};
     }
 
     keys[e.code] = true;
+
+    // Guest sends input immediately on keydown for crisp low-latency response!
+    if (mode === 'online' && net && net.isGuest() && net.isConnected() && !charSelectOpen && !onlineOpen) {
+      sendGuestInput();
+    }
   });
 
   window.addEventListener('keyup', (e) => {
@@ -229,6 +256,18 @@ window.StickFight = window.StickFight || {};
   });
   ui.btnChars.addEventListener('click', () => openCharSelect());
   ui.btnStartFight.addEventListener('click', () => {
+    if (mode === 'online' && net && net.isConnected()) {
+      if (net.isGuest()) {
+        // Only Host starts the match; notify Host that Guest is ready
+        net.send({ t: 'ready', p2: selectedP2 });
+        return;
+      }
+      closeCharSelect();
+      applyCharacterSelection();
+      startMatch();
+      net.send({ t: 'start', p1: selectedP1, p2: selectedP2 });
+      return;
+    }
     closeCharSelect();
     if (mode === 'tower') {
       startTowerRun();
@@ -248,13 +287,22 @@ window.StickFight = window.StickFight || {};
 
   ui.modeButtons.forEach((btn) => {
     btn.addEventListener('click', () => {
-      mode = btn.dataset.mode;
+      const nextMode = btn.dataset.mode;
+      if (mode === 'online' && nextMode !== 'online' && net && (net.connected || net.role)) {
+        net.disconnect();
+      }
+      mode = nextMode;
       ui.modeButtons.forEach((b) => b.classList.toggle('active', b === btn));
       if (ui.cpuDifficulty) ui.cpuDifficulty.disabled = mode !== 'cpu';
       if (mode !== 'tower' && ui.cpuDifficulty) {
         ai.setDifficulty(ui.cpuDifficulty.value);
       }
       updateFighterNameLabels();
+      if (mode === 'online') {
+        openOnlineOverlay();
+        return;
+      }
+      closeOnlineOverlay();
       if (charSelectOpen) {
         refreshCharSelect();
       } else if (mode === 'tower') {
@@ -649,19 +697,34 @@ window.StickFight = window.StickFight || {};
     const mirror = selectedP1 === selectedP2;
     const diffNames = { easy: 'FÁCIL', medium: 'MÉDIO', hard: 'DIFÍCIL', insane: 'MONSTRO' };
     const diffTag = ui.cpuDifficulty ? (diffNames[ui.cpuDifficulty.value] || 'MÉDIO') : 'MÉDIO';
-    ui.csP2Title.textContent = mode === 'pvp'
-      ? 'JOGADOR 2'
-      : (mode === 'training'
-        ? 'BONECO DE TREINO'
-        : (mode === 'tower' ? 'TORRE MATA-MATA (BOSS: GOGO / SUBUXA)' : `CPU (${diffTag})`));
+    ui.csP2Title.textContent = mode === 'online'
+      ? (net && net.isGuest() ? 'VOCÊ — JOGADOR 2 (CONVIDADO)' : 'JOGADOR 2 (ONLINE)')
+      : (mode === 'pvp'
+        ? 'JOGADOR 2'
+        : (mode === 'training'
+          ? 'BONECO DE TREINO'
+          : (mode === 'tower' ? 'TORRE MATA-MATA (BOSS: GOGO / SUBUXA)' : `CPU (${diffTag})`)));
     buildCharGrid(ui.csP1Grid, selectedP1, (id) => {
+      if (mode === 'online' && net && net.isGuest()) return; // Guest only picks P2
       selectedP1 = id;
+      if (mode === 'online' && net && net.isHost() && net.isConnected()) {
+        net.send({ t: 'char', slot: 1, id });
+      }
       refreshCharSelect();
     });
     buildCharGrid(ui.csP2Grid, selectedP2, (id) => {
+      if (mode === 'online' && net && net.isHost()) return; // Host only picks P1
       selectedP2 = id;
+      if (mode === 'online' && net && net.isGuest() && net.isConnected()) {
+        net.send({ t: 'char', slot: 2, id });
+      }
       refreshCharSelect();
     });
+    if (ui.btnStartFight) {
+      ui.btnStartFight.textContent = (mode === 'online' && net && net.isGuest())
+        ? 'AGUARDANDO HOST...'
+        : 'LUTAR! [Enter]';
+    }
     renderCharStats(ui.csP1Stats, selectedP1, false);
     renderCharStats(ui.csP2Stats, selectedP2, mirror);
     renderCharDetails(ui.csP1Details, selectedP1);
@@ -1571,7 +1634,16 @@ window.StickFight = window.StickFight || {};
   }
 
   function stepSimulation() {
-    if (charSelectOpen || paused) return;
+    if (onlineOpen || charSelectOpen || paused) return;
+
+    // Guest (P2) Online mode: send local WASD inputs + run smooth local extrapolation between Host snapshots!
+    if (mode === 'online' && net && net.isGuest()) {
+      if (net.isConnected()) {
+        sendGuestInput();
+        stepGuestPrediction();
+      }
+      return;
+    }
 
     if (matchResultOpen) {
       matchResultTimer--;
@@ -1608,10 +1680,13 @@ window.StickFight = window.StickFight || {};
       const def = domains.judgment.defendant;
       const defInput = def === p1
         ? SF.Input.readPlayer('p1', keys)
-        : (mode === 'pvp' ? SF.Input.readPlayer('p2', keys) : ai.getJudgmentInput(def, domains.judgment));
+        : (mode === 'online' ? consumeRemoteP2Input() : (mode === 'pvp' ? SF.Input.readPlayer('p2', keys) : ai.getJudgmentInput(def, domains.judgment)));
       domains.submitJudgmentInput(def, defInput, fx, showBanner);
       domains.update(p1, p2, fx, roundPhase, showBanner);
       fx.update();
+      if (mode === 'online' && net && net.isHost() && net.isConnected()) {
+        net.send(buildSnapshot());
+      }
       return;
     }
 
@@ -1648,7 +1723,9 @@ window.StickFight = window.StickFight || {};
     }
 
     p1.setInput(SF.Input.readPlayer('p1', keys));
-    if (mode === 'pvp') {
+    if (mode === 'online' && net && net.isHost()) {
+      p2.setInput(consumeRemoteP2Input());
+    } else if (mode === 'pvp') {
       p2.setInput(SF.Input.readPlayer('p2', keys));
     } else {
       p2.setInput(ai.getInput(p2, p1, mode, domains));
@@ -1767,6 +1844,11 @@ window.StickFight = window.StickFight || {};
 
     fx.update();
     syncHud();
+
+    // Host (P1) broadcasts compact 60 Hz state snapshot + synced SFX to Guest!
+    if (mode === 'online' && net && net.isHost() && net.isConnected()) {
+      net.send(buildSnapshot());
+    }
   }
 
   function updateStatusPill(el, fighter, opponent) {
@@ -2132,7 +2214,465 @@ window.StickFight = window.StickFight || {};
     requestAnimationFrame(loop);
   }
 
+  // =========================================================================
+  // ONLINE P2P NETCODE (Host Authoritative + Guest Prediction + SFX Sync)
+  // =========================================================================
+  const net = window.arenaOnline || null;
+  const LATCH_KEYS = ['punch', 'kick', 'special', 'technique', 'domain', 'reserve', 'dash', 'up', 'bodyReinforce'];
+  let remoteP2Input = SF.Input.createEmptyInput();
+  let remoteP2Latch = {};
+  let inSeqOut = 0;
+  let inSeqIn = 0;
+  let stSeqOut = 0;
+  let stSeqIn = 0;
+  let pendingSfx = [];
+  let replayingRemoteSfx = false;
+  let currentBannerText = '';
+
+  // Smooth position reconciliation: lerp small diffs (<90px), instant snap large diffs (>90px)
+  function blendPos(cur, target, factor) {
+    return Math.abs(target - cur) > 90 ? target : cur + (target - cur) * factor;
+  }
+
+  // Wrap SF.Sound methods so Host automatically syncs all SFX to Guest inside 60 Hz snapshots
+  if (SF.Sound) {
+    const soundFns = [
+      'whiff', 'hit', 'block', 'dash', 'jump', 'ko', 'kokusen',
+      'castEnergy', 'castFire', 'domainExpand', 'shieldBreak', 'heal',
+      'ultimate', 'parry', 'clap', 'summon', 'gavel', 'jackpot', 'lightning', 'poison',
+    ];
+    for (const fnName of soundFns) {
+      if (typeof SF.Sound[fnName] !== 'function') continue;
+      const orig = SF.Sound[fnName];
+      SF.Sound[fnName] = function (...args) {
+        if (!replayingRemoteSfx && mode === 'online' && net && net.isHost() && net.isConnected()) {
+          pendingSfx.push([fnName, ...args]);
+        }
+        return orig.apply(this, args);
+      };
+    }
+  }
+
+  // Track banner text for snapshot sync
+  const origShowBanner = showBanner;
+  showBanner = function (text, autoHideFrames = 0) {
+    currentBannerText = text || '';
+    return origShowBanner(text, autoHideFrames);
+  };
+
+  function sendGuestInput() {
+    if (!net || !net.isConnected()) return;
+    // Guest uses comfortable P1 WASD controls on their own keyboard!
+    const inp = SF.Input.readPlayer('p1', keys);
+    net.send({ t: 'in', q: ++inSeqOut, i: inp });
+  }
+
+  function consumeRemoteP2Input() {
+    const merged = Object.assign({}, remoteP2Input);
+    for (const k of LATCH_KEYS) {
+      if (remoteP2Latch[k]) {
+        merged[k] = true;
+        remoteP2Latch[k] = false;
+      }
+    }
+    return merged;
+  }
+
+  function packFighter(f) {
+    return [
+      Math.round(f.x * 10) / 10,
+      Math.round(f.y * 10) / 10,
+      Math.round(f.vx * 10) / 10,
+      Math.round(f.vy * 10) / 10,
+      f.facing,
+      f.grounded ? 1 : 0,
+      Math.round(f.hp * 10) / 10,
+      f.maxHp,
+      Math.round(f.energy * 10) / 10,
+      Math.round(f.reserveEnergy * 10) / 10,
+      Math.round(f.stamina * 10) / 10,
+      f.maxStamina,
+      f.state,
+      f.stateFrame,
+      f.moveName || '',
+      f.roundsWon,
+      f.comboDone,
+      f.comboTimer,
+      f.simpleDomainActive ? 1 : 0,
+      f.bodyReinforceActive ? 1 : 0,
+      f.techniqueBurnout ? 1 : 0,
+      f.ultimateUsed ? 1 : 0,
+      Math.round(f.blackFlashBonus * 1000) / 1000,
+      f.soulDebuffFrames,
+      f.invulnFrames,
+      f.kokusenHits || 0,
+      f.charId,
+    ];
+  }
+
+  function unpackFighter(f, d) {
+    if (!d) return;
+    if (d[26] && f.charId !== d[26]) {
+      f.setCharacter(d[26], f === p2 && p1.charId === d[26]);
+    }
+    f.x = blendPos(f.x, d[0], 0.45);
+    f.y = blendPos(f.y, d[1], 0.45);
+    f.vx = d[2];
+    f.vy = d[3];
+    f.facing = d[4];
+    f.grounded = Boolean(d[5]);
+    f.hp = d[6];
+    f.maxHp = d[7];
+    f.energy = d[8];
+    f.reserveEnergy = d[9];
+    f.stamina = d[10];
+    f.maxStamina = d[11];
+    f.state = d[12];
+    f.stateFrame = d[13];
+    f.moveName = d[14] || null;
+    f.currentMove = f.moveName ? (SF.MOVES[f.moveName] || null) : null;
+    f.roundsWon = d[15];
+    f.comboDone = d[16];
+    f.comboTimer = d[17];
+    f.simpleDomainActive = Boolean(d[18]);
+    f.bodyReinforceActive = Boolean(d[19]);
+    f.techniqueBurnout = Boolean(d[20]);
+    f.ultimateUsed = Boolean(d[21]);
+    f.blackFlashBonus = d[22];
+    f.soulDebuffFrames = d[23];
+    f.invulnFrames = d[24];
+    f.kokusenHits = d[25] || 0;
+  }
+
+  function buildSnapshot() {
+    return {
+      t: 'st',
+      q: ++stSeqOut,
+      p1: packFighter(p1),
+      p2: packFighter(p2),
+      rp: roundPhase,
+      rn: roundNumber,
+      rt: roundTimer,
+      bn: currentBannerText,
+      sh: Math.round(shakeMag * 10) / 10,
+      ob: obstacles.list.map((o) => (o.alive ? Math.round(o.hp) : 0)),
+      pr: projectiles.list.filter((x) => x.alive).map((x) => ({
+        t: x.type,
+        o: x.owner === p1 ? 1 : 2,
+        x: Math.round(x.x),
+        y: Math.round(x.y),
+        vx: Math.round(x.vx * 10) / 10,
+        vy: Math.round(x.vy * 10) / 10,
+        r: x.radius,
+        f: x.facing,
+        l: x.life,
+        sh: x.sureHit ? 1 : 0,
+        cm: x.colorMain,
+        cc: x.colorCore,
+        pr: x.pullRadius || 0,
+      })),
+      sm: summons.list.filter((s) => s.alive).map((s) => ({
+        t: s.type,
+        o: s.owner === p1 ? 1 : 2,
+        x: Math.round(s.x),
+        y: Math.round(s.y),
+        f: s.facing,
+        l: s.life,
+        w: s.w,
+        h: s.h,
+        tr: s.tongueReach || 0,
+      })),
+      en: entities.list.filter((e) => e.alive).map((e) => ({
+        t: e.type,
+        o: e.owner === p1 ? 1 : 2,
+        x: Math.round(e.x),
+        y: Math.round(e.y),
+        f: e.facing || 1,
+        l: e.life || 0,
+      })),
+      dm: domains.entries.map((d) => ({
+        o: d.owner === p1 ? 1 : 2,
+        ox: Math.round(d.originX),
+        r: d.radius,
+        io: d.isOpen ? 1 : 0,
+        el: d.elapsed,
+        int: Math.round(d.integrity),
+        mi: d.maxIntegrity,
+        vt: d.victimTrapped ? 1 : 0,
+      })),
+      sfx: pendingSfx.splice(0),
+    };
+  }
+
+  function applySnapshot(msg) {
+    if (msg.q <= stSeqIn) return; // Discard out-of-order / old UDP packets!
+    stSeqIn = msg.q;
+
+    unpackFighter(p1, msg.p1);
+    unpackFighter(p2, msg.p2);
+
+    roundPhase = msg.rp;
+    roundNumber = msg.rn;
+    roundTimer = msg.rt;
+    ui.roundLabel.textContent = `ROUND ${roundNumber}`;
+    ui.timer.textContent = String(roundTimer).padStart(2, '0');
+    updateRoundDots();
+    if (msg.bn !== currentBannerText) {
+      origShowBanner(msg.bn || '');
+      currentBannerText = msg.bn || '';
+    }
+    if (msg.sh > shakeMag) shakeMag = msg.sh;
+
+    // Sync obstacles
+    if (Array.isArray(msg.ob)) {
+      for (let i = 0; i < obstacles.list.length && i < msg.ob.length; i++) {
+        obstacles.list[i].hp = msg.ob[i];
+        obstacles.list[i].alive = msg.ob[i] > 0;
+      }
+    }
+
+    // Sync visual projectiles
+    projectiles.list = (msg.pr || []).map((x) => ({
+      type: x.t,
+      owner: x.o === 1 ? p1 : p2,
+      x: x.x,
+      y: x.y,
+      vx: x.vx,
+      vy: x.vy,
+      radius: x.r,
+      facing: x.f,
+      life: x.l,
+      sureHit: Boolean(x.sh),
+      colorMain: x.cm,
+      colorCore: x.cc,
+      pullRadius: x.pr || 0,
+      alive: true,
+    }));
+
+    // Sync visual summons
+    summons.list = (msg.sm || []).map((s) => ({
+      type: s.t,
+      owner: s.o === 1 ? p1 : p2,
+      x: s.x,
+      y: s.y,
+      facing: s.f,
+      life: s.l,
+      w: s.w || 48,
+      h: s.h || 36,
+      tongueReach: s.tr || 0,
+      alive: true,
+    }));
+
+    // Sync visual entities
+    entities.list = (msg.en || []).map((e) => ({
+      type: e.t,
+      owner: e.o === 1 ? p1 : p2,
+      x: e.x,
+      y: e.y,
+      facing: e.f,
+      life: e.l,
+      alive: true,
+    }));
+
+    // Sync visual domains
+    domains.entries = (msg.dm || []).map((d) => {
+      const own = d.o === 1 ? p1 : p2;
+      return {
+        owner: own,
+        config: own.charDef.domain || { type: 'infiniteVoid', name: 'DOMÍNIO' },
+        originX: d.ox,
+        radius: d.r,
+        isOpen: Boolean(d.io),
+        elapsed: d.el,
+        integrity: d.int,
+        maxIntegrity: d.mi,
+        victimTrapped: Boolean(d.vt),
+      };
+    });
+
+    // Replay synced SFX from Host!
+    if (Array.isArray(msg.sfx) && msg.sfx.length > 0 && SF.Sound) {
+      replayingRemoteSfx = true;
+      for (const item of msg.sfx) {
+        const fn = SF.Sound[item[0]];
+        if (typeof fn === 'function') {
+          try { fn.apply(SF.Sound, item.slice(1)); } catch (_) {}
+        }
+      }
+      replayingRemoteSfx = false;
+    }
+  }
+
+  function stepGuestPrediction() {
+    if (shakeMag > 0) {
+      shakeMag *= 0.82;
+      if (shakeMag < 0.4) shakeMag = 0;
+    }
+    // Smooth velocity extrapolation between Host snapshots
+    for (const f of [p1, p2]) {
+      f.x = Math.max(STAGE_LEFT, Math.min(STAGE_RIGHT, f.x + f.vx * 0.5));
+      if (!f.grounded) f.y = Math.min(GROUND_Y, f.y + f.vy * 0.5);
+      f.idleTime++;
+      f.updatePose(fx);
+    }
+    for (const pr of projectiles.list) {
+      pr.x += pr.vx * 0.5;
+      pr.y += pr.vy * 0.5;
+      pr.life++;
+    }
+    // Update dynamic camera smoothly
+    const dist = Math.abs(p1.x - p2.x);
+    const desiredZoom = Math.max(0.44, Math.min(1.04, 820 / (dist + 380)));
+    camZoom += (desiredZoom - camZoom) * 0.1;
+    const halfViewW = (CANVAS_W * 0.5) / camZoom;
+    const desiredCamX = halfViewW * 2 >= WORLD_W
+      ? WORLD_W * 0.5
+      : Math.max(halfViewW, Math.min(WORLD_W - halfViewW, (p1.x + p2.x) * 0.5));
+    camX += (desiredCamX - camX) * 0.14;
+
+    fx.update();
+    syncHud();
+  }
+
+  function openOnlineOverlay() {
+    onlineOpen = true;
+    closeCharSelect();
+    for (const k in keys) keys[k] = false;
+    if (ui.onlineOverlay) ui.onlineOverlay.classList.add('open');
+  }
+
+  function closeOnlineOverlay() {
+    onlineOpen = false;
+    if (ui.onlineOverlay) ui.onlineOverlay.classList.remove('open');
+  }
+
+  function updateOnlineBadge() {
+    if (!ui.onlineBadge) return;
+    if (net && net.isConnected()) {
+      const roleTag = net.isHost() ? 'HOST P1' : 'GUEST P2';
+      ui.onlineBadge.textContent = `${roleTag} · ${net.ping || '--'}ms`;
+      ui.onlineBadge.style.display = 'inline-block';
+    } else {
+      ui.onlineBadge.style.display = 'none';
+    }
+  }
+
+  if (net) {
+    net.on({
+      status(s) {
+        if (ui.onlineStatusText) ui.onlineStatusText.textContent = s.detail || s.state;
+        if (ui.btnOnlineDisconnect) {
+          ui.btnOnlineDisconnect.style.display = (s.state === 'waiting' || s.state === 'connected' || s.state === 'connecting') ? 'inline-block' : 'none';
+        }
+        if (ui.onlineRoomBox) {
+          ui.onlineRoomBox.style.display = (net.isHost() && s.code) ? 'flex' : 'none';
+        }
+        if (ui.onlineRoomCode && s.code) ui.onlineRoomCode.textContent = s.code;
+        if (ui.onlinePingText) ui.onlinePingText.style.display = s.connected ? 'inline-block' : 'none';
+        updateOnlineBadge();
+
+        if (s.state === 'connected') {
+          inSeqOut = 0; inSeqIn = 0; stSeqOut = 0; stSeqIn = 0;
+          pendingSfx.length = 0;
+          remoteP2Input = SF.Input.createEmptyInput();
+          remoteP2Latch = {};
+          closeOnlineOverlay();
+          openCharSelect();
+          if (net.isHost()) {
+            net.send({ t: 'char', slot: 1, id: selectedP1 });
+          } else {
+            net.send({ t: 'char', slot: 2, id: selectedP2 });
+          }
+        }
+      },
+      ping(ms) {
+        if (ui.onlinePingText) ui.onlinePingText.textContent = `PING: ${ms} ms`;
+        updateOnlineBadge();
+      },
+      data(msg) {
+        if (!msg || !msg.t) return;
+        if (msg.t === 'in' && net.isHost()) {
+          if (msg.q <= inSeqIn) return;
+          inSeqIn = msg.q;
+          remoteP2Input = Object.assign(SF.Input.createEmptyInput(), msg.i || {});
+          for (const k of LATCH_KEYS) {
+            if (remoteP2Input[k]) remoteP2Latch[k] = true;
+          }
+          return;
+        }
+        if (msg.t === 'st' && net.isGuest()) {
+          applySnapshot(msg);
+          return;
+        }
+        if (msg.t === 'char') {
+          if (msg.slot === 1) selectedP1 = msg.id;
+          else if (msg.slot === 2) selectedP2 = msg.id;
+          if (charSelectOpen) refreshCharSelect();
+          return;
+        }
+        if (msg.t === 'start' && net.isGuest()) {
+          selectedP1 = msg.p1 || selectedP1;
+          selectedP2 = msg.p2 || selectedP2;
+          stSeqIn = 0;
+          closeCharSelect();
+          applyCharacterSelection();
+          startMatch();
+          return;
+        }
+      },
+    });
+
+    if (ui.btnOnlineCreate) {
+      ui.btnOnlineCreate.addEventListener('click', () => {
+        net.createRoom().catch(() => {});
+      });
+    }
+    if (ui.btnOnlineJoin) {
+      ui.btnOnlineJoin.addEventListener('click', () => {
+        const code = ui.onlineJoinInput ? ui.onlineJoinInput.value : '';
+        net.joinRoom(code).catch(() => {});
+      });
+    }
+    if (ui.btnOnlineCopy) {
+      ui.btnOnlineCopy.addEventListener('click', () => {
+        const url = `${location.origin}${location.pathname}?sala=${net.code}`;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(url).then(() => {
+            ui.btnOnlineCopy.textContent = 'LINK COPIADO!';
+            setTimeout(() => { ui.btnOnlineCopy.textContent = 'COPIAR LINK'; }, 1800);
+          }).catch(() => {});
+        }
+      });
+    }
+    if (ui.btnOnlineDisconnect) {
+      ui.btnOnlineDisconnect.addEventListener('click', () => {
+        net.disconnect();
+      });
+    }
+    if (ui.btnOnlineClose) {
+      ui.btnOnlineClose.addEventListener('click', () => {
+        closeOnlineOverlay();
+        if (!net.isConnected()) {
+          mode = 'cpu';
+          ui.modeButtons.forEach((b) => b.classList.toggle('active', b.dataset.mode === 'cpu'));
+          openCharSelect();
+        }
+      });
+    }
+  }
+
   applyCharacterSelection();
-  openCharSelect();
+
+  // Auto-join invite link (?sala=XXXX)!
+  const inviteSala = new URLSearchParams(location.search).get('sala');
+  if (inviteSala && net) {
+    mode = 'online';
+    ui.modeButtons.forEach((b) => b.classList.toggle('active', b.dataset.mode === 'online'));
+    openOnlineOverlay();
+    if (ui.onlineJoinInput) ui.onlineJoinInput.value = inviteSala.toUpperCase();
+    net.joinRoom(inviteSala).catch(() => {});
+  } else {
+    openCharSelect();
+  }
   requestAnimationFrame(loop);
 })(window.StickFight);
